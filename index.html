@@ -1478,6 +1478,58 @@ const keys = {};
 // filmisches Tonemapping, keine Konturlinien. ?stil=toon schaltet zurück auf
 // den Comic-Look (Cel-Shading + Outlines).
 const REALISMUS = !/stil=toon/.test(location.search);
+// Echter Look (28.12.2026, Paul: „realistischen look … und einen style"): Himmel, Licht und
+// Oberflächen aus Fotos (Poly Haven, CC0). ?stil=gemalt zeigt den bisherigen Startseiten-Look.
+const REAL = REALISMUS && !/stil=gemalt/.test(location.search);
+// Richtung zur Sonne — muss zu blender/real_stoffe.py passen (38° neben der Straße, 48° hoch)
+const REAL_SONNE = [-0.41196, 0.74314, -0.52728];
+const REAL_BILD = {};
+function realBild(name, linear){
+  if(REAL_BILD[name]) return REAL_BILD[name];
+  const t = new THREE.TextureLoader().load('assets/real/' + name + '.webp');
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return REAL_BILD[name] = {value: t};
+}
+// Fotomaterial über ein vorhandenes Material legen. boden: Projektion von oben in Weltmetern;
+// sonst an der Wand im Objektraum. Farbe aus <name>, Normalen + Rauheit aus <name>-n.
+// Farbe eines Texturmaterials im Shader nachführen (Zeile arbeitet auf diffuseColor.rgb, g = Helligkeit)
+function farbZeile(mat, name, zeile){
+  if(!REAL || FOTO_FERTIG.has(mat)) return; FOTO_FERTIG.add(mat);
+  const vorher = mat.onBeforeCompile, schl = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = function(sh, r){
+    if(vorher) vorher.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float g = dot(c, vec3(0.3, 0.59, 0.11)); ' + zeile + ' diffuseColor.rgb = c; }');
+  };
+  mat.customProgramCacheKey = function(){ return schl + '|farbe-' + name; };
+  mat.needsUpdate = true;
+}
+const FOTO_FERTIG = new WeakSet();      // Häuser teilen Materialien — jedes nur einmal
+function fotoStoff(mat, o){
+  if(FOTO_FERTIG.has(mat)) return; FOTO_FERTIG.add(mat);
+  const vorher = mat.onBeforeCompile, schl = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.extensions = mat.extensions || {}; mat.extensions.derivatives = true;
+  mat.onBeforeCompile = function(sh, r){
+    if(vorher) vorher.call(mat, sh, r);
+    sh.uniforms.tFoto = realBild(o.name); sh.uniforms.tFotoN = realBild(o.name + '-n');
+    if(o.wand) sh.uniforms.tSchmutz = realBild('schmutz');
+    sh.vertexShader = 'varying vec3 vFoP; varying vec3 vFoN;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n' + (o.wand ? '  vFoP = position; vFoN = normal;'
+        : '  vFoP = (modelMatrix * vec4(position, 1.0)).xyz; vFoN = vec3(0.0, 1.0, 0.0);'));
+    const uv = o.wand
+      ? 'vec3 foA = abs(vFoN); vec2 foU = foA.y > max(foA.x, foA.z) ? vFoP.xz : (foA.x > foA.z ? vec2(vFoP.z, vFoP.y) : vec2(vFoP.x, vFoP.y));'
+      : 'vec2 foU = vec2(vFoP.x, mod(vFoP.z, 4800.0));';
+    sh.fragmentShader = 'uniform sampler2D tFoto, tFotoN;' + (o.wand ? 'uniform sampler2D tSchmutz;' : '') +
+      'uniform mat3 normalMatrix; varying vec3 vFoP; varying vec3 vFoN; vec3 foNR = vec3(0.5, 0.5, 0.9);\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n{ ' + uv + ' foU /= ' + o.meter.toFixed(2) + ';\n' +
+        'vec3 foto = pow(texture2D(tFoto, foU).rgb, vec3(2.2)); foNR = texture2D(tFotoN, foU).rgb;\n' + o.farbe + ' }')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(foNR.b * ' + (o.rau || 1).toFixed(2) + ', 0.05, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 t = (foNR.rg * 2.0 - 1.0) * ' + (o.relief || 1).toFixed(2) + ';\n' +
+        (o.wand ? 'vec3 a = abs(vFoN); vec3 d = a.y > max(a.x, a.z) ? vec3(t.x, 0.0, t.y) : (a.x > a.z ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0)); normal = normalize(normal + normalMatrix * d * faceDirection); }'
+                : 'normal = normalize(normal + (viewMatrix * vec4(t.x, 0.0, t.y, 0.0)).xyz); }'));
+  };
+  mat.customProgramCacheKey = function(){ return schl + '|foto-' + o.name + (o.kennung || ''); };
+  mat.needsUpdate = true;
+}
 const TEMPO_GEFUEHL = 1.6;
 const V_LIEFERBOOST = 110 / 3.6 * TEMPO_GEFUEHL;   // Tacho 110 nach einer Lieferung
 const V_TEMPO_MAX = 142 / 3.6 * TEMPO_GEFUEHL;     // absolute Spitze: Turbo, auch mit Boost oder Windschatten   // Welt läuft schneller als der Tacho (siehe CFG)
@@ -1493,8 +1545,10 @@ const V_TEMPO_MAX = 142 / 3.6 * TEMPO_GEFUEHL;     // absolute Spitze: Turbo, au
 const BIEGUNG = {x: 0, y: 0, z: 0};
 // Nacht-Regen-Abschnitt (28.12.2026, Paul nach dem Video „6 Claude Prompts“): ein Wert
 // 0 = Sommertag … 1 = nasse Nacht. Geteilt von allen Materialien, die nachts leuchten.
+const SCHATTEN_SICHT = {elements: new Float32Array(16)};   // Kamera der Sonne, siehe unten (kein Matrix4: Uniforms würden es klonen)
 const NACHT_U = {value: 0};
 const ZEIT_U = {value: 0};
+const TAG_U = {value: 1};        // 1 = neue Tagesoptik (Asphalt, Ecken-Schatten, Kontrast), 0 = Stand davor
 (function(){
   const C = THREE.ShaderChunk;
   C.common = C.common + '\nuniform vec3 gkBieg;\n';
@@ -1524,6 +1578,13 @@ const ZEIT_U = {value: 0};
     const sh = THREE.ShaderLib[k];
     if(sh && sh.uniforms) sh.uniforms.gkBieg = {value: BIEGUNG};
   }
+  // Schattenkarte: three r128 lädt `viewMatrix` beim MeshDepthMaterial nur für Skinned
+  // Meshes hoch. Ohne eigene Matrix rechneten Häuser, Bäume und Autos hier mit einer
+  // Nullmatrix und warfen vom 01.11. bis 28.12.2026 KEINEN Schatten.
+  const tl = THREE.ShaderLib.depth;
+  tl.uniforms.gkSicht = {value: SCHATTEN_SICHT};
+  tl.vertexShader = 'uniform mat4 gkSicht;\n' + tl.vertexShader.replace('#include <project_vertex>',
+    C.project_vertex.replace('viewMatrix * gkW', 'gkSicht * gkW'));
 })();
 function biegungStellen(){
   // Zwei überlagerte Wellen: lange, sanfte Kurven, gelegentlich eine engere.
@@ -1537,7 +1598,7 @@ const scene = new THREE.Scene();
 // CI-Himmel (01.11.2026, Paul): wie das Startbildschirm-Video — oben Salbei,
 // zum Horizont Creme. Gegen den Grünstich von damals: Nebel und Umgebungslicht
 // sind cremig-warm, Salbei bleibt dem oberen Himmel vorbehalten.
-scene.background = new THREE.Color(0xece8d3);
+scene.background = new THREE.Color(REAL ? 0xccd8e2 : 0xece8d3);
 scene.fog = new THREE.Fog(0xece8d3, REALISMUS ? (MOBIL ? 50 : 70) : 210, REALISMUS ? (MOBIL ? 235 : 330) : 380);  // Ende knapp hinter der Abschnitts-Grenze (300 m), sonst sieht man sie wegspringen  // Sommerdunst am Horizont. Der Dunst setzt
 // erst bei 210 m ein: vorher lag er ab 80 m über der halben Straße und hat die Häuser
 // aufgehellt, statt nur das Ende der Flucht weichzuzeichnen.
@@ -1577,7 +1638,7 @@ document.body.appendChild(renderer.domElement);
 // fast schwarz. Mehr Himmelslicht hebt sie an, ohne die Sonnenseite zu ändern.
 // Im Realismus kommt das Umgebungslicht zum größten Teil aus der Himmels-
 // Reflexion (scene.environment), die Halbkugel füllt nur noch nach.
-const hemi = new THREE.HemisphereLight(0xdcebdc, 0xc9b48f, REALISMUS ? 0.8 : 0.8); scene.add(hemi);   // heller, warmer Bodenreflex   // cremiges Himmelslicht
+const hemi = new THREE.HemisphereLight(0xdde8ee, 0xd2bd98, REALISMUS ? 1.35 : 0.8); scene.add(hemi);   // heller, warmer Bodenreflex   // cremiges Himmelslicht
 const sun = new THREE.DirectionalLight(0xffe6c4, REALISMUS ? 3.25 : 0.95);   // goldener und kräftiger // warm, aber neutral genug für Farbunterschiede
 sun.position.set(-60, 35, -10);
 sun.castShadow = true;
@@ -1591,23 +1652,29 @@ sun.shadow.mapSize.set(MOBIL ? 2048 : 4096, MOBIL ? 2048 : 4096);
 // entstehen daraus helle und dunkle Baender (Schattenakne). Dazu rendert der
 // Schattenpass die dreifache Flaeche voller Haeuser — das war das staerkere
 // Stocken. Die Kante des Schattenwurfs versteckt jetzt die Fern-Abdunklung.
-sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
-sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+// 28.12.2026: weiter nach vorn, seit Häuser wieder Schatten werfen — bei 76 m sah man vorn
+// die Kante, an der die Schatten aufhörten. 104 m = 2,5 cm je Texel (Handy 88 m, 4,3 cm).
+const SCHATTEN_HALB = MOBIL ? 44 : 52;
+sun.shadow.camera.left = -SCHATTEN_HALB; sun.shadow.camera.right = SCHATTEN_HALB;
+sun.shadow.camera.top = SCHATTEN_HALB; sun.shadow.camera.bottom = -SCHATTEN_HALB;
 sun.shadow.camera.near = 10; sun.shadow.camera.far = 200;
 // normalBias schiebt entlang der Flächennormale statt entlang des Lichtstrahls —
 // genau das, was streifende Winkel brauchen. Der alte konstante Bias erzeugte
 // dort das Muster aus hellen und dunklen Bändern.
-sun.shadow.bias = -0.00015;
-sun.shadow.normalBias = 0.035;
+sun.shadow.bias = REAL ? -0.0004 : -0.00015;
+sun.shadow.normalBias = REAL ? 0.09 : 0.035;          // tiefere Sonne: sonst Streifen auf Gehweg und Bord
 sun.shadow.radius = 2;                   // von PCFSoft ignoriert, schadet aber nicht
 scene.add(sun);
+if(REAL){ sun.color.setHex(0xfff0da); sun.intensity = 3.9; hemi.intensity = 0.22; }
 scene.add(sun.target);
+SCHATTEN_SICHT.elements = sun.shadow.camera.matrixWorldInverse.elements;   // dieselbe Liste, three schreibt sie je Bild neu
 // Kühles Gegenlicht: hebt die Schattenseiten an, ohne sie aufzuhellen — die Kante
 // zwischen beleuchteter und abgewandter Fläche wird dadurch erst richtig sichtbar.
 const fill = new THREE.DirectionalLight(0xbfd0c2, REALISMUS ? 0.38 : 0.32);   // Salbei-Gegenlicht statt Blau   // schwächer: die
 // gebackenen Fassaden bringen ihre eigene Schattierung mit, zu viel Gegenlicht
 // legt einen blauen Film darüber
 fill.position.set(48, 22, 30);
+if(REAL) fill.intensity = 0.0;
 scene.add(fill);
 function shadowify(obj){ obj.traverse(function(o){ if(o.isMesh) o.castShadow = true; }); }
 
@@ -1647,8 +1714,8 @@ skyTex.encoding = THREE.LinearEncoding;
 const HIMMEL_TAG = [[0, '#43765a'], [0.44, '#508465'], [0.56, '#76ab8a'], [0.66, '#a9ceb2'],
                     [0.74, '#d4dfc2'], [0.80, '#ece8d3'], [0.86, '#fffbef'], [1, '#fffbef']];
 // Nacht über der Stadt: tiefes Blau oben, zum Horizont der violett-warme Schein der Stadtlichter
-const HIMMEL_NACHT = [[0, '#03050b'], [0.44, '#070b18'], [0.56, '#0c1224'], [0.66, '#141a30'],
-                      [0.74, '#1f2139'], [0.80, '#2e2942'], [0.86, '#3a3048'], [1, '#3a3048']];
+const HIMMEL_NACHT = [[0, '#0f1936'], [0.44, '#17264e'], [0.56, '#243768'], [0.66, '#3b4f86'],
+                      [0.74, '#5f6c9e'], [0.80, '#8d87ab'], [0.86, '#bd9aa2'], [1, '#bd9aa2']];   // blaue Stunde
 function himmelZeichnen(n){
   const ctx = skyCanvas.getContext('2d');
   const malen = function(stops){
@@ -1662,6 +1729,17 @@ function himmelZeichnen(n){
 }
 const skyMat = new THREE.MeshBasicMaterial({map: skyTex, side: THREE.BackSide, fog: false});
 skyMat.defines = {GK_GERADE: ''};   // der Himmel biegt nicht mit
+const realHimmel = REAL ? new THREE.ShaderMaterial({
+  uniforms: {tHimmel: (function(){ const u = {value: null}; new THREE.TextureLoader().load('assets/real/himmel.webp', function(t){
+      t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; u.value = t; }); return u; })(),
+    tNacht: {value: skyTex}, uNacht: NACHT_U},
+  vertexShader: 'varying vec3 vR; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vR = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: ['uniform sampler2D tHimmel, tNacht; uniform float uNacht; varying vec3 vR; varying vec2 vUv;',
+    'void main(){ vec3 d = normalize(vR); float h = asin(clamp(d.y, -1.0, 1.0)) / 1.5708;',
+    '  vec3 c = texture2D(tHimmel, vec2(atan(d.z, d.x) * 0.1591549 + 0.5, clamp(h, 0.004, 0.996))).rgb;',
+    '  c = mix(vec3(0.80, 0.85, 0.90), c, smoothstep(-0.02, 0.10, h));',      // Dunst am Horizont
+    '  gl_FragColor = vec4(mix(c, texture2D(tNacht, vUv).rgb, uNacht), 1.0); }'].join('\n'),
+  side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false}) : null;
 // Halbkugel statt Vollkugel: bei einer ganzen Kugel liegt die untere Hälfte des
 // Verlaufs unter dem Horizont und war nie zu sehen — sichtbar war nur der obere,
 // dunkelgrüne Teil. phiLength/thetaLength ziehen den kompletten Verlauf in die
@@ -1692,7 +1770,7 @@ if(REALISMUS){
   }catch(e){}
 }
 const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(340, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), skyMat);
+  new THREE.SphereGeometry(340, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), realHimmel || skyMat);
 skyDome.position.y = -30;      // Horizontkante knapp unter die Blicklinie
 if(REALISMUS) skyMat.toneMapped = false;   // ACES würde das Himmelsblau ausbleichen
 scene.add(skyDome);
@@ -1804,6 +1882,7 @@ try{
       uNacht:   { value: 0.0 },
       uZeit:    { value: 0.0 },
       uNass:    { value: 0.0 },
+      uTagNeu:  { value: 1.0 },
       uBlur:    { value: 0.0 },
       uProjInv: { value: new THREE.Matrix4() },
       uCamWelt: { value: new THREE.Matrix4() },
@@ -1824,7 +1903,8 @@ try{
       'uniform float uSeed;',
       'uniform float uTempo;',
       'uniform vec2 uTexel;',
-      'uniform float uNacht, uZeit, uNass, uBlur;',
+      'uniform float uNacht, uZeit, uNass, uBlur, uTagNeu;',
+      'const float R = ' + (REAL ? '1.0' : '0.0') + ';',
       'uniform mat4 uProjInv, uCamWelt, uVP, uVorherVP;',
       'uniform vec3 uKamPos, uBieg;',
       'varying vec2 vUv;',
@@ -1885,6 +1965,28 @@ try{
       '#endif',
       '    }',
       '  }',
+      // Umgebungsverdeckung: wo Flächen aufeinandertreffen (Hausfuß, unter Markisen und
+      // Balkonen, unter Autos) kommt weniger Himmelslicht an. Aus der Tiefe gerechnet.
+      '#ifdef GK_MOBIL',
+      '  const int AN = 6; const float AF = 50.0;',
+      '#else',
+      '  const int AN = 14; const float AF = 100.0;',
+      '#endif',
+      '  if(uTagNeu > 0.5 && zl < AF){',
+      '    vec3 nW = normalize(cross(dFdx(wp), dFdy(wp)));',
+      '    if(dot(nW, uKamPos - wp) < 0.0) nW = -nW;',
+      '    float dreh = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+      '    vec2 rad = vec2(uTexel.y > 0.0 ? uTexel.x / uTexel.y : 1.0, 1.0) * clamp(0.75 / zl, 0.004, 0.11);',
+      '    float occ = 0.0;',
+      '    for(int i = 0; i < AN; i++){',
+      '      float fi = (float(i) + 0.5) / float(AN); float w = dreh + float(i) * 2.399963;',
+      '      vec2 suv = vUv + vec2(cos(w), sin(w)) * rad * sqrt(fi);',
+      '      vec3 v = weltPos(suv, texture2D(tTiefe, suv).x) - wp; float vv = dot(v, v);',
+      '      occ += max(0.0, dot(v, nW) - 0.012 * zl * 0.12 - 0.02) / (vv + 0.05) * (1.0 - smoothstep(0.8, 2.6, vv));',
+      '    }',
+      '    float ao = clamp(1.0 - occ / float(AN) * 1.15, 0.28, 1.0);',
+      '    c.rgb *= mix(vec3(1.0), mix(vec3(ao), vec3(1.0), vec3(0.06, 0.03, 0.0)), 1.0 - smoothstep(AF * 0.6, AF, zl));',
+      '  }',
       // Nasse Straße (planare Spiegelung im Bildraum): Fahrbahn und Gehweg werden dunkel
       // und spiegeln, was über ihnen steht — Häuser, Leuchtreklamen, Scheinwerfer.
       // Der Strahl läuft in Weltkoordinaten nach oben und wird an der Tiefe getroffen.
@@ -1933,7 +2035,7 @@ try{
       // Asphalt ist kein Spiegel: dunkle Fassaden spiegeln kaum, Lichter dafür kräftig
       '      float rl = dot(refl, vec3(0.299, 0.587, 0.114));',
       '      float lichtGewicht = mix(0.3, 1.25, smoothstep(0.18, 0.7, rl));',
-      '      c.rgb *= 1.0 - nass * mix(0.32, 0.5, pf);',
+      '      c.rgb *= 1.0 - nass * mix(0.18, 0.36, pf);',
       '      c.rgb += refl * fres * nass * mix(0.45, 1.0, pf) * lichtGewicht;',
       '    }',
       '  }',
@@ -1952,10 +2054,11 @@ try{
       // (Tiefe 1) bleibt, wie er ist.
       // Himmelskuppel (340 m) und die Wolken davor bleiben ohne Dunst — sonst grauen sie ein
       // Nachts: Regendunst, schon ab 18 m, dichter
-      '  float dunst = mix(smoothstep(45.0, 320.0, zl) * 0.34, smoothstep(22.0, 220.0, zl) * 0.5, uNacht) * step(zl, 330.0);',
+      '  float dunst = mix(smoothstep(45.0, 320.0, zl) * 0.34, smoothstep(30.0, 230.0, zl) * 0.42, uNacht) * step(zl, 330.0);',
       // Farben des Hero-Verlaufs von getkong.de: unten #ece8d3, oben #a9ceb2
       '  vec3 himmel = mix(vec3(0.925, 0.91, 0.827), vec3(0.663, 0.808, 0.698), smoothstep(0.45, 0.98, vUv.y));',
-      '  himmel = mix(himmel, mix(vec3(0.16, 0.14, 0.22), vec3(0.05, 0.06, 0.11), smoothstep(0.45, 0.98, vUv.y)), uNacht);',
+      '  himmel = mix(himmel, mix(vec3(0.80, 0.84, 0.88), vec3(0.64, 0.74, 0.86), smoothstep(0.5, 0.98, vUv.y)), R);',
+      '  himmel = mix(himmel, mix(vec3(0.42, 0.38, 0.5), vec3(0.15, 0.2, 0.36), smoothstep(0.45, 0.98, vUv.y)), uNacht);',
       '  c.rgb = mix(c.rgb, himmel, dunst);',
       // Weichzeichner-Schimmer (wie ein Pro-Mist-Filter): helle Flächen strahlen
       // weich in die Umgebung — verträumt, ohne dass es unscharf wirkt.
@@ -1974,14 +2077,14 @@ try{
       // Ockerschleier — der machte das Bild olivgrau).
       '  float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));',
       '  float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));',
-      '  c.rgb = mix(vec3(l), c.rgb, 1.06 + 0.05 * (1.0 - smoothstep(0.0, 0.45, sat)));',   // Sättigung + wenig Vibrance (mehr färbt Creme gelb)
+      '  c.rgb = mix(vec3(l), c.rgb, mix(1.06, 0.98, R) + 0.05 * (1.0 - smoothstep(0.0, 0.45, sat)));',   // Sättigung + wenig Vibrance (mehr färbt Creme gelb)
       '  vec3 sk = clamp(c.rgb, 0.0, 1.0);',
-      '  c.rgb = mix(c.rgb, sk * sk * (3.0 - 2.0 * sk), 0.28);',                            // Filmkurve, Mitten kräftiger
+      '  c.rgb = mix(c.rgb, sk * sk * (3.0 - 2.0 * sk), mix(0.28 + 0.06 * uTagNeu * (1.0 - uNacht), 0.42, R));',                            // Filmkurve, Mitten kräftiger
       '  l = dot(c.rgb, vec3(0.299, 0.587, 0.114));',
       '  float tief = 1.0 - smoothstep(0.0, 0.55, l), hoch = smoothstep(0.45, 1.0, l);',
-      '  c.rgb = mix(c.rgb, c.rgb * mix(vec3(0.93, 1.03, 0.98), vec3(0.9, 0.97, 1.12), uNacht), tief * 0.55);',   // Schatten: Salbei, nachts Blau
-      '  c.rgb = mix(c.rgb, c.rgb * vec3(1.02, 1.0, 0.96), hoch * 0.4);',                    // Lichter: Creme
-      '  c.rgb = c.rgb * 0.965 + mix(vec3(0.022, 0.032, 0.026), vec3(0.008, 0.01, 0.022), uNacht);',   // Schwarz salbeigrün, nachts tiefblau
+      '  c.rgb = mix(c.rgb, c.rgb * mix(mix(vec3(0.93, 1.03, 0.98), mix(vec3(0.98, 1.0, 1.05), vec3(0.985, 1.0, 1.015), R), uTagNeu), vec3(0.9, 0.97, 1.12), uNacht), tief * 0.55);',   // Schatten: Salbei, nachts Blau
+      '  c.rgb = mix(c.rgb, c.rgb * mix(vec3(1.02, 1.0, 0.96), vec3(1.035, 1.0, 0.93), R), hoch * mix(0.4, 0.7, R));',                    // Lichter: Creme
+      '  c.rgb = c.rgb * 0.965 + mix(mix(vec3(0.022, 0.032, 0.026), vec3(0.010, 0.012, 0.016), R), vec3(0.008, 0.01, 0.022), uNacht);',   // Schwarz salbeigrün, nachts tiefblau
       '  vec2 p = vUv - 0.5;',
       '  float v = smoothstep(1.1, 0.35, length(p * vec2(1.0, 1.15)));',
       '  c.rgb *= mix(vec3(0.9, 0.9, 0.88), vec3(1.0), v);',            // leichte Vignette
@@ -1992,7 +2095,7 @@ try{
       '  vec2 fq = fract(q); fq = fq * fq * (3.0 - 2.0 * fq);',
       '  float pap2 = mix(mix(fract(sin(dot(floor(q), vec2(41.3,289.1)))*15731.7), fract(sin(dot(floor(q)+vec2(1,0), vec2(41.3,289.1)))*15731.7), fq.x),',
       '                   mix(fract(sin(dot(floor(q)+vec2(0,1), vec2(41.3,289.1)))*15731.7), fract(sin(dot(floor(q)+vec2(1,1), vec2(41.3,289.1)))*15731.7), fq.x), fq.y);',
-      '  c.rgb *= 0.99 + pap2 * 0.02;',
+      '  c.rgb *= mix(0.99 + pap2 * 0.02, 1.0, R);',
       '  c.rgb = clamp(c.rgb, 0.0, 1.0);',
       '  c.rgb += (n - 0.5) * 0.022;',                      // feines Filmkorn
       '  c.rgb = mix(o, c.rgb, uAmount);',
@@ -2237,6 +2340,7 @@ var wolken = [];
         m.position.set((Math.random() * 130) - 65, 54 + Math.random() * 40,
                        -60 - (i * 4 + k) * 26);
         m.userData.tempo = 0.22 + Math.random() * 0.14;   // Bruchteil der Spielergeschwindigkeit
+        m.visible = !REAL;                               // echter Himmel bringt seine Wolken mit
         scene.add(m); wolken.push(m);
       }
     }, undefined, function(){});
@@ -2395,6 +2499,7 @@ var propModelle = {};
  ['rad',     'assets/getkong-hhrad.glb',     1.0],
  ['schirm',  'assets/getkong-hhschirm.glb',  2.6],
  ['buegel',  'assets/getkong-hhbuegel.glb',  1.15]].forEach(function(e){
+  if(REAL && e[0] === 'pappel') return;          // dafür stehen die Linden (getkong-linden.glb)
   // Handy: auch hier die leichte Variante (HANDY_LOD steht erst weiter unten)
   const name = e[0], pfad = MOBIL ? e[1].replace('getkong-baum4.glb', 'getkong-baum4-lo.glb') : e[1], hoehe = e[2];
   loadGLB(null, pfad, function(gltf){
@@ -2449,7 +2554,7 @@ function handyLOD(pfad){
   if(!MOBIL) return pfad;
   return HANDY_LOD.some(function(n){ return pfad.indexOf(n + '.glb') >= 0; }) ? pfad.replace('.glb', '-lo.glb') : pfad;
 }
-const BAUM_GLBS = ['assets/getkong-baum3.glb', 'assets/getkong-baum3.glb', 'assets/getkong-baum4.glb'].map(handyLOD);
+const BAUM_GLBS = REAL ? [] : ['assets/getkong-baum3.glb', 'assets/getkong-baum3.glb', 'assets/getkong-baum4.glb'].map(handyLOD);
 function baumAusModell(hoehe){
   if(!baumModelle.length) return null;
   const kopie = baumModelle[(Math.random() * baumModelle.length) | 0].clone();
@@ -2481,6 +2586,28 @@ BAUM_GLBS.forEach(function(pfad){
   });
 });
 
+// Echter Look: drei Linden mit Ästen und Laubkarten (blender/baum_real.py), je 1.728 Dreiecke.
+// Das Laub behält seine Kugelnormalen auf beiden Seiten und leuchtet im Gegenlicht durch.
+if(REAL) loadGLB(null, 'assets/getkong-linden.glb', function(gltf){
+  for(const m of gltf.scene.children.slice()){
+    m.position.set(0, 0, 0);
+    const h = new THREE.Box3().setFromObject(m).max.y; m.scale.multiplyScalar(1 / h);
+    const wrap = new THREE.Group(); wrap.add(m);
+    m.traverse(function(o){
+      if(!o.isMesh) return; o.castShadow = !MOBIL; o.receiveShadow = true;
+      if(o.material.name === 'blatt' && !o.material.userData.laub){
+        const lm = o.material; lm.userData.laub = true; lm.envMapIntensity = 0.7;
+        lm.onBeforeCompile = function(sh){ sh.fragmentShader = sh.fragmentShader
+          .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); geometryNormal = normal;')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gg = max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0);' +
+            ' totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05, 1.1, 0.55) * directionalLights[0].color * (0.10 + 0.30 * gg * gg); }'); };
+        lm.customProgramCacheKey = function(){ return 'laub'; };
+      }
+    });
+    blaetterVorbereiten(wrap); baumModelle.push(wrap);
+  }
+});
+
 var carSprites = [];   // früh deklariert: der Szenenaufbau ruft makeCar() vor dem Laden auf
 
 // Boden: echte Texturen statt Volltonflächen
@@ -2508,6 +2635,7 @@ var carSprites = [];   // früh deklariert: der Szenenaufbau ruft makeCar() vor 
   })(gehwegTextur());
 })();
 
+const REAL_GEHWEG = 'float foG = dot(foto, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(foG), foto, 0.35) * vec3(1.42, 1.40, 1.36);';
 function gehwegTextur(){
   // 3 x 3 Betonplatten: je Platte eigener Grundton, wolkige Flecken, Poren, Haarrisse,
   // Fuge mit heller Fase. Fester Zufall, damit jede Ladung gleich aussieht.
@@ -4088,6 +4216,7 @@ loadGLB(null, RIDER_GLB, function(gltf){
       if(mt.normalScale) mt.normalScale.set(1.3, 1.3);        // Stofffalten etwas plastischer
       mt.needsUpdate = true;
       randLicht(mt);
+      farbZeile(mt, 'fahrer', 'float gr = smoothstep(0.2, 0.5, (c.g - max(c.r, c.b)) / max(c.g, 0.01)); c = mix(c, mix(vec3(g), c, 0.88) * 1.25, gr);');
     }
   });
   player.add(riderModel);
@@ -4344,7 +4473,7 @@ function kreuzungsMaterial(){
     c.userData.geteilt = true; return c; };
   _krMat = {asphalt: lift(M.asphalt, -2), gehweg: lift(M.sidewalk, -3),
     boden: new THREE.MeshLambertMaterial({color: 0xa8a494}),
-    gras: new THREE.MeshStandardMaterial({color: 0x6f8f4a, roughness: 1}),
+    gras: new THREE.MeshStandardMaterial({color: REAL ? 0x4d6130 : 0x6f8f4a, roughness: 1, envMapIntensity: REAL ? 0.5 : 1}),
     weiss: new THREE.MeshStandardMaterial({color: 0xf2f0ea, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}),
     mast: new THREE.MeshStandardMaterial({color: 0x3a3d3f, roughness: 0.5, metalness: 0.6}),
     gehaeuse: new THREE.MeshStandardMaterial({color: 0x1d1f20, roughness: 0.6}),
@@ -4355,7 +4484,9 @@ function kreuzungsMaterial(){
     schilder: {}};
   for(const k in _krMat) if(_krMat[k] && _krMat[k].isMaterial) _krMat[k].userData.geteilt = true;
   // dieselbe Fern-Abdunklung wie Hauptstraße und Gehweg (siehe Ende der Datei)
-  fernAbdunkeln(_krMat.asphalt, 40, 160, 0.72); fernAbdunkeln(_krMat.gehweg, 40, 160, 0.78);
+  fernAbdunkeln(_krMat.asphalt, 40, 160, REAL ? 0.95 : 0.72, 'quer'); fernAbdunkeln(_krMat.gehweg, 40, 160, REAL ? 0.95 : 0.78);
+  if(REAL){ fotoStoff(_krMat.asphalt, {name: 'asphalt', meter: 2.6, relief: 0.9, farbe: 'diffuseColor.rgb = foto * 0.62;'});
+            fotoStoff(_krMat.gehweg, {name: 'gehweg', meter: 1.9, relief: 1.1, farbe: REAL_GEHWEG}); }
   return _krMat;
 }
 function schildMaterial(name){
@@ -4561,6 +4692,13 @@ function lueckeBauen(ch, l){
   const s = l.s, w = l.b - l.a, zm = (l.a + l.b) / 2;
   const x0 = s > 0 ? 12.2 : 8.6;
   add(bodenFlaeche(K.gras, 16, w, s * (x0 + 8), 0.03, zm, 16, w));
+  if(REAL) for(let zz = l.a, i = 0; zz < l.b && i < 4; i++){       // Hinterhäuser: sonst endet der Park im Himmel
+    const haus = zufallsHaus(s); if(!haus) break;
+    const hoehe = hausHoehe(haus, function(){ return 10 + Math.random() * 6; }), br = haus.userData.breite * hoehe;
+    const inst = haus.clone(); inst.userData.klon = true; inst.userData.prop = true; inst.userData.propWeit = 170;
+    inst.scale.setScalar(hoehe); inst.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
+    inst.position.set(s * (x0 + 16 + haus.userData.tiefe * hoehe / 2), 0, zz + br / 2); add(inst); zz += br;
+  }
   // niedriger Zaun zur Straße, zwei Linden, Bank, Hecke hinten
   for(let zz = l.a + 1; zz < l.b - 1; zz += 2.5){
     const f = propAusModell('zaun', 0.05); if(!f) break;
@@ -4805,7 +4943,7 @@ function windschattenPruefen(dt){
 // rechnet: ein Parker schert aus, einer bremst voll, ein Entgegenkommender zieht
 // über die Mittellinie, ein Fußgänger sprintet los. Immer mit genug Vorlauf.
 function ueberraschungen(dt){
-  if(S.mode !== 'play' || demo || S.leap) return;
+  if(S.mode !== 'play' || demo || S.leap || NACHT_U.value > 0.2) return;   // nachts keine Überraschungen: schwer genug
   S.ueberraschT = (S.ueberraschT || 6) - dt;
   if(S.ueberraschT > 0) return;
   S.ueberraschT = Math.max(3.5, 5 + Math.random() * 8 - diffFactor() * 0.4);
@@ -5238,13 +5376,41 @@ const trafficLights = [];
 // als heller Keil. Statt den Kasten immer weiter aufzublasen, dunkelt dieser
 // Shader-Zusatz Boden, Gehweg und Markierung mit der Entfernung ab: ab 70 m
 // beginnt es, ab 190 m ist es voll. Kostet nichts und hat keine Kante.
-function fernAbdunkeln(mat, ab, bis, faktor){
+// Asphalt aus Code: die Straße füllt fast das halbe Bild und war eine glatte graue Fläche.
+// Dunklerer Grund, glatt gefahrene Reifenspuren je Spur, Ölstreifen, wolkige Flecken, Risse
+// und Splittkorn. Alles in Weltmetern gerechnet, ohne Bilddatei.
+const ASPHALT_KOPF = [
+  'uniform float uTagNeu;', 'varying vec3 vGkWelt;', 'float gkGlatt = 0.0;',
+  'float gkH(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }',
+  'float gkN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(gkH(i), gkH(i + vec2(1.0, 0.0)), f.x), mix(gkH(i + vec2(0.0, 1.0)), gkH(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  ''].join('\n');
+function asphaltCode(spuren){ return [
+  '#include <map_fragment>',
+  'if(uTagNeu > 0.5){',
+  '  vec2 p = vec2(vGkWelt.x, mod(vGkWelt.z, 4096.0));',
+  '  float fern = length(vec2(length(dFdx(p)), length(dFdy(p))));',
+  '  float wolke = gkN(p * 0.33) * 0.55 + gkN(p * 1.1 + 7.0) * 0.3 + gkN(p * vec2(4.0, 1.3)) * 0.15;',
+  '  float hell = mix(0.86, 1.1, wolke);',
+  spuren ? '  float q = abs(abs(p.x) - 1.7) - 0.78; float reifen = exp(-q * q / 0.06) * (0.6 + 0.4 * gkN(vec2(p.x * 3.0, p.y * 0.12)));' : '  float reifen = 0.0;',
+  spuren ? '  float m = abs(p.x) - 1.7; float oel = exp(-m * m / 0.05) * smoothstep(0.35, 0.75, gkN(vec2(p.x * 2.0, p.y * 0.22)));' : '  float oel = 0.0;',
+  '  hell *= 1.0 - reifen * 0.2 - oel * 0.26;',
+  spuren ? '  hell *= 1.0 - 0.3 * smoothstep(2.75, 3.4, abs(p.x)) * (0.5 + 0.5 * gkN(p * 0.8));' : '',     // Schmutz am Rinnstein
+  '  float rz = abs(gkN(p * 0.55 + 31.0) * 0.6 + gkN(p * 2.3 + 3.0) * 0.28 + gkN(p * 9.0) * 0.12 - 0.5);',
+  '  float riss = (1.0 - smoothstep(0.0, 0.006 + fern * 0.12, rz)) * smoothstep(0.62, 0.8, gkN(p * 0.13 + 50.0)) * (1.0 - smoothstep(0.03, 0.14, fern));',
+  '  hell *= 1.0 - riss * 0.24;',
+  '  float korn = gkH(floor(p * 70.0)); float kn = 1.0 - smoothstep(0.006, 0.03, fern);',
+  '  hell *= 1.0 + kn * ((korn - 0.5) * 0.34 + step(0.965, korn) * 0.35) * (1.0 - reifen * 0.6);',
+  '  diffuseColor.rgb *= hell * vec3(1.0, 0.99, 0.985);',
+  '  gkGlatt = ' + (REAL ? 'reifen * 0.3 + oel * 0.3' : 'reifen * 0.75 + oel * 0.5 + 0.12') + ';',
+  '}'].join('\n'); }
+function fernAbdunkeln(mat, ab, bis, faktor, asphalt){
   if(!mat) return;
   // OHNE customProgramCacheKey passiert nichts Sichtbares: three sucht das
   // Programm ueber einen Schluessel aus den Materialparametern. Asphalt und
   // Gehweg sind beide Toon+Map, haben also denselben Schluessel — der zweite
   // bekommt stillschweigend das Programm des ersten, ohne die Einspeisung.
-  mat.customProgramCacheKey = function(){ return 'fern' + ab + '_' + bis + '_' + faktor; };
+  mat.customProgramCacheKey = function(){ return 'fern' + ab + '_' + bis + '_' + faktor + (asphalt || ''); };
   mat.onBeforeCompile = function(shader){
     shader.vertexShader = 'varying float vFernTiefe;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
@@ -5253,6 +5419,14 @@ function fernAbdunkeln(mat, ab, bis, faktor){
       '#include <dithering_fragment>',
       '#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(1.0, ' + faktor.toFixed(2) +
       ', smoothstep(' + ab.toFixed(1) + ', ' + bis.toFixed(1) + ', vFernTiefe));');
+    if(asphalt){
+      shader.uniforms.uTagNeu = TAG_U;
+      shader.vertexShader = 'varying vec3 vGkWelt;\n' + shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\n  vGkWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = ASPHALT_KOPF + shader.fragmentShader
+        .replace('#include <map_fragment>', asphaltCode(asphalt === 'haupt'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.5, gkGlatt);');
+    }
   };
   mat.needsUpdate = true;
 }
@@ -5310,7 +5484,7 @@ function strassenTexturen(){
     return new THREE.MeshStandardMaterial(Object.assign({map: map, roughness: 0.9, metalness: 0,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3}, extra || {}));
   };
-  STR = {gully: flach(gully, {metalness: 0.4, roughness: 0.6}), deckel: flach(deckel, {metalness: 0.4, roughness: 0.6}),
+  STR = {gully: flach(gully, {metalness: 0.4, roughness: 0.6}), deckel: flach(deckel, {metalness: REAL ? 0 : 0.4, roughness: 0.6, alphaTest: REAL ? 0.5 : 0}),
          flick: flach(flick, {color: new THREE.Color(0xd8d2c8)}), granit: new THREE.MeshStandardMaterial({map: granit, roughness: 0.85, color: 0xe8d6b4}),   // warmer Sandstein-Ton statt Grau
          abrieb: abrieb};
   for(const k in STR) if(STR[k].isMaterial){ STR[k].userData.geteilt = true; }
@@ -5525,13 +5699,14 @@ function innenraumGlas(mat, laden){
       '  float licht = step(0.55, h2) * 0.5;',
       // Nacht: gut die Hälfte der Wohnungen hell und warm, Läden alle
       '  float an = ' + (laden ? '1.0' : 'step(0.4, h2)') + ';',
-      '  innen *= mix(0.7 + licht, an * 2.3 + 0.06, uNacht);',
+      '  innen *= mix((0.7 + licht) * ' + (REAL ? '0.22' : '1.0') + ', an * 2.3 + 0.06, uNacht);',
       '  innen *= mix(vec3(1.0), vec3(1.0, 0.8, 0.56), uNacht * an);',
       '  diffuseColor.rgb *= 0.12;',
       '  totalEmissiveRadiance += innen * ' + (laden ? '0.8' : '0.58') + ';',
       '}'
       ].join('\n'));
   };
+  if(REAL){ mat.envMapIntensity = 1.6; mat.roughness = 0.03; mat.metalness = 0.25; }
   mat.customProgramCacheKey = function(){ return laden ? 'innenraum-laden' : 'innenraum'; };
   mat.needsUpdate = true;
 }
@@ -5621,6 +5796,16 @@ function innenraeumeEinsetzen(root){
   root.traverse(function(o){
     if(!o.isMesh || !o.material) return;
     const name = (o.material.name || '').split('.')[0];
+    if(REAL && (name === 'Haus' || name === 'Klinker')){
+      // Gebackener Grundton bleibt, wird aber entsättigt und bekommt Putz/Klinker, Regenspuren und Sockelschmutz
+      const schmutz = 'float foS = texture2D(tSchmutz, vec2(foU.x * MM * 0.13, vFoP.y * 0.035)).r * 2.0; float foT = texture2D(tSchmutz, vec2(foU.x * MM * 0.6, vFoP.y * 0.05 + 0.4)).r * 2.0;' +
+        'float foL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(foL), diffuseColor.rgb, 0.66);' +
+        'diffuseColor.rgb *= mix(1.0, foS * foT, 0.5) * mix(0.62, 1.0, smoothstep(0.0, 1.5, vFoP.y)) * vec3(1.0, 0.985, 0.955);';
+      const M_ = name === 'Klinker' ? 1.15 : 2.2;
+      fotoStoff(o.material, {name: name === 'Klinker' ? 'klinker' : 'putz', wand: true, meter: M_, relief: name === 'Klinker' ? 1.3 : 1.0, kennung: name,
+        farbe: schmutz.replace(/MM/g, M_.toFixed(2)) + (name === 'Klinker' ? 'diffuseColor.rgb = foL * 2.1 * foto / vec3(0.258, 0.126, 0.074) * vec3(0.36, 0.17, 0.115) * (0.6 + 0.4 * foS);' : 'diffuseColor.rgb *= foto / 0.36;')});
+      return;
+    }
     if(MOBIL && (name === 'glas' || name === 'glas2' || name === 'glas_an' || name === 'ladenglas')){ fensterNacht(o.material, name === 'ladenglas'); return; }
     if(MOBIL && name !== 'Klinker') return;          // Handy: nur das Ziegelmuster, keine Innenräume, kein Putzkorn
     if(name === 'glas' || name === 'glas2' || name === 'glas_an') innenraumGlas(o.material, false);
@@ -5727,6 +5912,7 @@ loadGLB(null, handyLOD('assets/getkong-hecke.glb'), function(gltf){
   if(!mesh) return;
   heckeGeo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);  // Normierung einbacken
   heckeMat = mesh.material;
+  farbZeile(heckeMat, 'hecke', 'c = mix(vec3(g), c, 0.72) * vec3(0.62, 0.6, 0.5);');
   heckeMasse = groesse;                       // Maße bei Höhe 1
 });
 
@@ -5918,7 +6104,7 @@ function spawnCurb(){
   farbe.repeat.set(1, Math.max(1, Math.round(L / 12)));
   const zoneMat = new THREE.MeshStandardMaterial({
     map: farbe, transparent: true, opacity: 0.92, roughness: 0.7,
-    emissive: 0xc2e67e, emissiveMap: farbe, emissiveIntensity: 0.7,     // Schrift und Linien leuchten klar (16.11.)
+    emissive: 0xc2e67e, emissiveMap: farbe, emissiveIntensity: REAL ? 0.22 : 0.7,     // Schrift und Linien leuchten klar (16.11.)
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
   const zone = new THREE.Mesh(new THREE.PlaneGeometry(CFG.curbXmax-CFG.curbXmin-0.1, L), zoneMat);
   zone.rotation.x = -Math.PI/2;
@@ -5931,7 +6117,7 @@ function spawnCurb(){
   const schleier = new THREE.Mesh(
     new THREE.PlaneGeometry(CFG.curbXmax-CFG.curbXmin-0.1, L),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xc2e67e).multiplyScalar(0.6),      // sauberes Lime statt Grasgrün
+      color: new THREE.Color(0xc2e67e).multiplyScalar(REAL ? 0.3 : 0.6),      // sauberes Lime statt Grasgrün
       transparent: true, opacity: 0.2, depthWrite: false,
       blending: THREE.AdditiveBlending, toneMapped: false}));
   schleier.rotation.x = -Math.PI/2;
@@ -6378,7 +6564,10 @@ function ladeWarnung(){
     window.LADE.angefragt++;
     const fertig = function(){ window.LADE.fertig++; };
     const echt = setup;
-    setup = function(gltf){ try{ echt(gltf); } finally { fertig(); } };
+    setup = function(gltf){ try{
+      // Meshy legt die Farbe zusätzlich als Leuchtkarte ab: Figuren und Fahrer glühten von selbst, auch im Schatten
+      if(REAL) gltf.scene.traverse(function(o){ if(o.isMesh) [].concat(o.material).forEach(function(m){ if(m.emissiveMap) m.emissiveIntensity = 0.08; }); });
+      echt(gltf); } finally { fertig(); } };
     fehler = function(){
       window.LADE.fehler = (window.LADE.fehler || 0) + 1;
       fertig();
@@ -6487,7 +6676,7 @@ function kontaktSchatten(b, l, staerke){
 // VW-Bus, Kombi, Fastback, Cabrio, SUV. Viertes Feld ist die echte Länge.
 [[null,'assets/getkong-mcar1.glb',true,4.08],    // Käfer beige
  [null,'assets/getkong-mcar2.glb',true,4.30],    // VW-Bus mint/weiß
- [null,'assets/getkong-mcar3.glb',true,4.70],    // Kombi silbergrau
+ [null,'assets/getkong-kombi.glb',true,4.70],    // Kombi, Details aus dem 444k-Original gebacken (blender/auto_backen.py); eine Datei für Desktop und Handy
  [null,'assets/getkong-mcar4.glb',true,4.40],    // Fastback rot
  [null,'assets/getkong-mcar5.glb',true,3.95],    // Cabrio pink
  [null,'assets/getkong-mcar6.glb',true,4.55]].forEach(function(pair){
@@ -6769,7 +6958,9 @@ if(MENSCHEN_V2){
     let netz = null; szene.traverse(function(o){ if(o.isSkinnedMesh && !netz) netz = o; });
     if(!netz || !gltf.animations.length) return;
     const mat = netz.material;
-    if(mat){ mat.roughness = 0.82; mat.metalness = 0; if(mat.map) mat.map.anisotropy = MAX_ANISO; mat.userData.geteilt = true; }
+    if(mat){ mat.roughness = 0.82; mat.metalness = 0; if(mat.map) mat.map.anisotropy = MAX_ANISO; mat.userData.geteilt = true;
+      // GETKONG-Grün trägt nur der Fahrer: grüne Kleidung der Passanten wird blaugrau
+      farbZeile(mat, 'leute', 'float gr = smoothstep(0.25, 0.5, (c.g - max(c.r, c.b)) / max(c.g, 0.01)); c = mix(mix(vec3(g), c, 0.85), g * vec3(0.8, 0.95, 1.3), gr);'); }
     // Die Rohgeometrie liegt in Zentimetern (Armature 0.01). Für das Ausblenden am
     // Bildrand zählt die Kugel im Personen-Raum (Meter): 1,3 m um die Körpermitte.
     netz.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);
@@ -6832,6 +7023,7 @@ loadGLB(null, handyLOD('assets/getkong-broccoli2.glb'), function(gltf){
       map: o.material && o.material.map ? o.material.map : null,
       color: 0xffffff, side: THREE.DoubleSide      // flaches Relief, beide Seiten
     });
+    if(REAL && o.material.map){ o.material.emissiveMap = o.material.map; o.material.emissive.setHex(0xb0b0b0); }   // Sammelstück bleibt auch im Schatten lesbar
   });
   coinTemplate = new THREE.Group();
   coinTemplate.add(m);
@@ -7020,6 +7212,9 @@ const cars = [], peds = [];
 // Lack glänzt jetzt (Rauheit 0,3) und spiegelt so den Himmel.
 const LACK = [null, null, null, '#9fd3c1', '#8fb8d8', '#ecd27a', '#e88a72', '#c4483a', '#3f8c86',
               '#d9a0a8', '#a9b98a', '#efe6d0', '#c99a3c', '#b8a3d1', '#5f7fae', '#7fb59a'];
+// Echter Look: Lackfarben, wie sie in den 80ern und 90ern wirklich ab Werk kamen
+if(REAL) ['#b9c4bd', '#6f8ba3', '#d8c98f', '#a8412f', '#8e2a24', '#2f4f4a',
+          '#8a8d8f', '#71765a', '#e4dcc8', '#a9772f', '#3b3f45', '#33507a', '#c9ccce'].forEach(function(f, i){ LACK[i + 3] = f; });
 // Zwischenspeicher bewusst NICHT in userData: clone() kopiert userData per JSON,
 // und JSON.stringify serialisiert ein Material samt Texturbild — der Tab lief voll.
 const lackCache = new Map();
@@ -7038,6 +7233,9 @@ function lackMaterial(basis, idx){
     m.type = 'MeshPhysicalMaterial';
   } else m = basis.clone();
   const klarlack = !!m.isMeshPhysicalMaterial;
+  // Gebackene Autos bringen eine Lackmaske mit (Rot-Kanal der Rauheitskarte): Lampen,
+  // Chrom und Glas behalten beim Umfärben ihre Farbe. Alte Modelle raten über die Sättigung.
+  const maske = /^autoMaske/.test(basis.name || '');
   const ziel = LACK[idx] ? new THREE.Color(LACK[idx]) : null;           // sRGB-Werte, der Shader rechnet in sRGB
   const uLack = ziel ? new THREE.Vector3(ziel.r, ziel.g, ziel.b) : new THREE.Vector3(-1, 0, 0);
   m.onBeforeCompile = function(sh){
@@ -7048,6 +7246,7 @@ function lackMaterial(basis, idx){
         'vec3 gkS = pow(max(diffuseColor.rgb, 0.0), vec3(0.4545));',
         'float gkMx = max(gkS.r, max(gkS.g, gkS.b)), gkMn = min(gkS.r, min(gkS.g, gkS.b));',
         'float gkLack = smoothstep(0.16, 0.3, (gkMx - gkMn) / max(gkMx, 0.001)) * smoothstep(0.15, 0.3, gkMx);',
+        maske ? 'gkLack = texture2D(roughnessMap, vUv).r;' : '',
         'if(uLack.x >= 0.0){',
         '  float gkL = dot(gkS, vec3(0.299, 0.587, 0.114));',
         '  vec3 gkN = clamp(mix(uLack, uLack * (gkL / 0.6), 0.65), 0.0, 1.0);',   // Schattierung der Textur bleibt
@@ -7059,7 +7258,7 @@ function lackMaterial(basis, idx){
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef PHYSICAL\nmaterial.clearcoat *= gkLack;\n#endif')
       .replace('roughnessFactor = mix(roughnessFactor, 0.3, gkLack * 0.85);', klarlack ? 'roughnessFactor = mix(roughnessFactor, 0.42, gkLack * 0.85);' : 'roughnessFactor = mix(roughnessFactor, 0.3, gkLack * 0.85);');
   };
-  m.customProgramCacheKey = function(){ return klarlack ? 'gkLackKlar' : 'gkLack'; };
+  m.customProgramCacheKey = function(){ return (klarlack ? 'gkLackKlar' : 'gkLack') + (maske ? 'M' : ''); };
   cache[idx] = m;
   return m;
 }
@@ -10352,7 +10551,7 @@ function windUpdate(dt){
   const v = S.mode === 'play' ? S.speed * turboSpeedMult() : 0;
   const anteil = Math.max(0, Math.min(1, (v / CFG.maxSpeed - 0.35) / 0.75 + (S.windStoss || 0)));   // ab ~30 km/h
   S.windStoss = (S.windStoss || 0) * Math.pow(0.1, dt);
-  wind.linien.material.opacity = anteil * 0.55;
+  wind.linien.material.opacity = anteil * (REAL ? 0.16 : 0.55);
   wind.linien.visible = anteil > 0.01;
   if(!wind.linien.visible) return;
   const pos = wind.linien.geometry.attributes.position.array;
@@ -10958,7 +11157,7 @@ function update(dt){
   S.pedTimer -= dt;
   // Querende Fußgänger: in den ersten 400 m keine, danach bis 1.200 m deutlich seltener
   const pedInterval = Math.max(2.0, 6.5 * Math.pow(0.9, diff)) * (1 + 3 * anfangsRuhe());
-  if(S.pedTimer <= 0){ if(S.dist > 400) spawnPed(); S.pedTimer = pedInterval * (0.6+Math.random()*0.8); }
+  if(S.pedTimer <= 0){ if(S.dist > 400 && NACHT_U.value < 0.2) spawnPed(); S.pedTimer = pedInterval * (0.6+Math.random()*0.8); }
   gehwegLeben();                                                     // Gehwege nach Strecke füllen
   mpUpdate(dt);                                                      // geteilte Posen der Meshy-Figuren
   for(let i=peds.length-1;i>=0;i--){
@@ -11019,9 +11218,11 @@ function update(dt){
   // dass sein eigener Schatten sicher drin liegt.
   // Realismus: Sommermittag, Sonne hoch — sonst liegt die ganze Fahrbahn im
   // Schatten der 23 m hohen Häuser und wird schwarz.
-  if(REALISMUS) sun.position.set(S.x - 38, 72, S.z - 30);
+  const vorn = SCHATTEN_HALB - 22;         // Mitte des Schattenkastens vor dem Fahrer
+  if(REAL) sun.position.set(S.x + REAL_SONNE[0] * 96, REAL_SONNE[1] * 96, S.z - vorn + REAL_SONNE[2] * 96);
+  else if(REALISMUS) sun.position.set(S.x - 38, 72, S.z - vorn - 16);
   else sun.position.set(S.x - 60, 35, S.z - 24);
-  sun.target.position.set(S.x, 0, S.z - 14);
+  sun.target.position.set(S.x, 0, S.z - vorn);
   sun.target.updateMatrixWorld();
   skyDome.position.z = S.z;
   biegungStellen();
@@ -11143,16 +11344,25 @@ const texelPuffer = new THREE.Vector2();
 // Der Sommertag bleibt Standard. Ab NACHT_START wird es Abend, ab NACHT_VOLL ist es
 // eine nasse Nacht. ?nacht=1 erzwingt die Nacht von Anfang an, ?nacht=0 schaltet sie ab.
 const NACHT_URL = new URLSearchParams(location.search).get('nacht');
-const NACHT_START = 900, NACHT_VOLL = 1300;      // angezeigte Meter (S.score), nicht die reine Strecke
+// Kurz (Paul: „nur so kurz"): ab 900 angezeigten Metern 3 s Dämmerung, 9 s Nacht, 3 s
+// Morgen — nach Zeit statt Strecke, damit sie bei jedem Tempo gleich lang ist. Danach
+// frühestens 5.000 m später wieder.
+const REAL_UMGEBUNG = 2.7;
+const NACHT_START = 900, NACHT_PAUSE = 5000, NACHT_BLENDE = 3, NACHT_DAUER = 9;
 const BLUR_STAERKE = 0.45;
-const NACHT = {wert: 0, zuletzt: -1, angesagt: false};
+const NACHT = {wert: 0, zuletzt: -1, angesagt: false, zeit: -1, naechste: NACHT_START};
 const NACHT_MATS = [];            // Materialien, die nur nachts gezeichnet werden
-function nachtZiel(){
+function nachtZiel(dt){
   if(window.__nachtTest !== undefined) return window.__nachtTest;
   if(NACHT_URL === '0') return 0;
   if(NACHT_URL !== null) return 1;
   if(S.mode !== 'play' && S.mode !== 'crash') return 0;
-  const t = Math.min(1, Math.max(0, ((S.score || 0) - NACHT_START) / (NACHT_VOLL - NACHT_START)));
+  if((S.score || 0) < NACHT_START){ NACHT.zeit = -1; NACHT.naechste = NACHT_START; return 0; }   // neuer Versuch
+  if(NACHT.zeit < 0){ if(S.score < NACHT.naechste) return 0; NACHT.zeit = 0; }
+  NACHT.zeit += dt || 0;
+  const ende = 2 * NACHT_BLENDE + NACHT_DAUER;
+  if(NACHT.zeit >= ende){ NACHT.zeit = -1; NACHT.naechste = S.score + NACHT_PAUSE; return 0; }
+  const t = Math.min(1, NACHT.zeit / NACHT_BLENDE, (ende - NACHT.zeit) / NACHT_BLENDE);
   return t * t * (3 - 2 * t);
 }
 // --- Lichtkegel (God Rays): weiche, additive Kegel mit Regenfunkeln ---
@@ -11341,7 +11551,24 @@ const fahrerFuell = new THREE.PointLight(0xb9c4ff, 0, 7, 1.6);      // Stadtlich
 fahrerFuell.position.set(1.6, 3.0, 2.4);
 if(!MOBIL) player.add(fahrerFuell);
 // --- Nacht-Umgebung für Spiegelungen (Klarlack, Glas): dunkel mit bunten Lichtern ---
-const envTag = scene.environment;
+let envTag = scene.environment;
+// Lichtkarte: echter Himmel mit Häuserzeilen links und rechts (blender/real_stoffe.py).
+// Wurzel-kodiert bis Helligkeit 8, daraus eine gefilterte Umgebung für Licht und Spiegelung.
+if(REAL) (function(){
+  const im = new Image(); im.onload = function(){
+    try{
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const q = g.getImageData(0, 0, c.width, c.height).data, f = new Float32Array(c.width * c.height * 3);
+      for(let y = 0; y < c.height; y++) for(let x = 0; x < c.width; x++) for(let k = 0; k < 3; k++){
+        const j = (y * c.width + x) * 4, v = q[j + k] / 255, w = q[j + 1] / 255;
+        f[((c.height - 1 - y) * c.width + x) * 3 + k] = (v * v * 0.45 + w * w * 0.55) * 8 * REAL_UMGEBUNG; }     // Himmelsblau gedämpft, sonst wird Schatten violett
+      const t = new THREE.DataTexture(f, c.width, c.height, THREE.RGBFormat, THREE.FloatType);
+      t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+      const pm = new THREE.PMREMGenerator(renderer); envTag = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+      if(NACHT_U.value <= 0.5) scene.environment = envTag;
+    }catch(e){ window.__bootErr && window.__bootErr.push('Lichtkarte: ' + e.message); }
+  }; im.src = 'assets/real/licht.png';
+})();
 let envNacht = null;
 function nachtUmgebung(){
   if(envNacht || !REALISMUS) return envNacht;
@@ -11385,7 +11612,7 @@ function regenTonUpdate(n){
 }
 // --- Farben Tag → Nacht ---
 const NT = {
-  bgTag: new THREE.Color(0xece8d3), bgNacht: new THREE.Color(0x1e1c2b),
+  bgTag: scene.background.clone(), bgNacht: new THREE.Color(0x4a4c70),
   hemiTag: hemi.color.clone(), hemiNacht: new THREE.Color(0x56679c),
   bodenTag: hemi.groundColor.clone(), bodenNacht: new THREE.Color(0x2c2432),
   sonneTag: sun.color.clone(), sonneNacht: new THREE.Color(0x93a8d8),
@@ -11393,10 +11620,10 @@ const NT = {
   hemiI: hemi.intensity, sonneI: sun.intensity, fillI: fill.intensity,
   nebNah: scene.fog.near, nebFern: scene.fog.far, belichtung: renderer.toneMappingExposure
 };
-const _wolkeTag = new THREE.Color(1.06, 1.05, 1.04), _wolkeNacht = new THREE.Color(0.12, 0.12, 0.17);
+const _wolkeTag = new THREE.Color(1.06, 1.05, 1.04), _wolkeNacht = new THREE.Color(0.34, 0.35, 0.48);
 function nachtUpdate(dt){
-  const ziel = nachtZiel();
-  NACHT.wert += (ziel - NACHT.wert) * Math.min(1, (dt || 0.016) * 1.2);
+  const ziel = nachtZiel(dt);
+  NACHT.wert += (ziel - NACHT.wert) * Math.min(1, (dt || 0.016) * 4);
   if(Math.abs(ziel - NACHT.wert) < 0.002) NACHT.wert = ziel;
   const n = NACHT.wert;
   NACHT_U.value = n;
@@ -11413,7 +11640,7 @@ function nachtUpdate(dt){
   fahrerFuell.intensity = n * 2.2;
   regenTonUpdate(S.mode === 'play' ? n : 0);
   if(n > 0.05 && !NACHT.angesagt && S.mode === 'play' && NACHT_URL === null){
-    NACHT.angesagt = true; showToast('Abendschicht.', 'Es fängt an zu regnen');
+    NACHT.angesagt = true; showToast('Abendschicht.', 'Kurzer Schauer');
   }
   if(n < 0.01) NACHT.angesagt = false;
   if(Math.abs(n - NACHT.zuletzt) < 0.004) return;
@@ -11424,12 +11651,12 @@ function nachtUpdate(dt){
   scene.fog.far = NT.nebFern + ((MOBIL ? 190 : 235) - NT.nebFern) * n;
   hemi.color.copy(NT.hemiTag).lerp(NT.hemiNacht, n);
   hemi.groundColor.copy(NT.bodenTag).lerp(NT.bodenNacht, n);
-  hemi.intensity = NT.hemiI + ((MOBIL ? 0.85 : 0.16) - NT.hemiI) * n;
+  hemi.intensity = NT.hemiI + ((MOBIL ? 1.5 : 1.0) - NT.hemiI) * n;
   sun.color.copy(NT.sonneTag).lerp(NT.sonneNacht, n);
-  sun.intensity = NT.sonneI + (0.2 - NT.sonneI) * n;
+  sun.intensity = NT.sonneI + (0.95 - NT.sonneI) * n;
   fill.color.copy(NT.fillTag).lerp(NT.fillNacht, n);
-  fill.intensity = NT.fillI + (0.12 - NT.fillI) * n;
-  renderer.toneMappingExposure = NT.belichtung * (1 - 0.12 * n);
+  fill.intensity = NT.fillI + (0.45 - NT.fillI) * n;
+  renderer.toneMappingExposure = NT.belichtung * (1 + 0.18 * n);
   himmelZeichnen(n);
   for(const w of wolken) w.material.color.copy(_wolkeTag).lerp(_wolkeNacht, n);
   if(REALISMUS){
@@ -11490,6 +11717,7 @@ function bildfilterVorbereiten(dt){
   U.uBieg.value.set(BIEGUNG.x, BIEGUNG.y, BIEGUNG.z);
   // ShaderPass klont die Uniforms: NACHT_U/ZEIT_U kommen dort als Kopie an und müssen je
   // Bild gesetzt werden (sonst blieb das Grading nachts auf Tag → Grünstich).
+  U.uTagNeu.value = TAG_U.value;
   U.uNacht.value = NACHT_U.value; U.uZeit.value = ZEIT_U.value;
   U.uNass.value = window.__nassAus ? 0 : NACHT_U.value;
   const spielt = S.mode === 'play' && !(typeof pausiert !== 'undefined' && pausiert);
@@ -11614,8 +11842,10 @@ applyOverlayPattern();
 // nicht mehr auf. Voll ab 130 m.
 // Sommer: die Ferne nur noch leicht abdunkeln — bei 0.40 lief die Straße
 // vor dem Fahrer in ein schwarzes Loch, statt im hellen Dunst zu enden.
-fernAbdunkeln(M.asphalt,  40, 160, 0.72);
-fernAbdunkeln(M.sidewalk, 40, 160, 0.78);
+fernAbdunkeln(M.asphalt,  40, 160, REAL ? 0.95 : 0.72, 'haupt');
+if(REAL) fotoStoff(M.asphalt, {name: 'asphalt', meter: 2.6, relief: 0.9, farbe: 'diffuseColor.rgb = foto * 0.62;'});
+fernAbdunkeln(M.sidewalk, 40, 160, REAL ? 0.95 : 0.78);
+if(REAL) fotoStoff(M.sidewalk, {name: 'gehweg', meter: 1.9, relief: 1.1, farbe: REAL_GEHWEG});
 fernAbdunkeln(M.dash,     40, 160, 0.72);
 // Versionsstempel. Ohne den laesst sich nicht unterscheiden, ob eine Aenderung
 // nicht wirkt oder ob der Browser noch die alte Datei aus dem Cache zeigt —
@@ -11656,7 +11886,8 @@ if(location.search.indexOf('debug=1') >= 0){
     ['8 · Nacht + Regen',    function(an){ window.__nachtTest = an ? 1 : 0; }],
     ['9 · Nasse Straße',     function(an){ window.__nassAus = !an; }],
     ['10 · Bewegungsunschärfe', function(an){ window.__blurAus = !an; }],
-    ['11 · Fußschatten',     function(an){ fussSchatten.visible = an; }]
+    ['11 · Fußschatten',     function(an){ fussSchatten.visible = an; }],
+    ['12 · Neue Tagesoptik', function(an){ TAG_U.value = an ? 1 : 0; }]
   ];
   window.__fogAlt = scene.fog;
   window.__mapAlt = M.asphalt.map;
