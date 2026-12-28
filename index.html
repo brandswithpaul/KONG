@@ -2549,7 +2549,7 @@ var baumModelle = [];
 // Krone auf die dunkle Kernkugel (Paul, 01.11.2026).
 // Handy: leichte Varianten aus blender/handy_lod.py (Bäume ~3k statt 10–15k Dreiecke,
 // Autos ~7,5–8,5k statt 21–39k). Auf dem Handy waren es sonst 2,2 Mio. Dreiecke je Bild.
-const HANDY_LOD = ['getkong-broccoli2', 'getkong-hecke', 'getkong-baum3', 'getkong-baum4', 'getkong-mcar2', 'getkong-mcar3', 'getkong-mcar4', 'getkong-mcar5', 'getkong-mcar6'];
+const HANDY_LOD = ['getkong-broccoli2', 'getkong-hecke', 'getkong-baum3', 'getkong-baum4', 'getkong-mcar2r', 'getkong-mcar4r', 'getkong-mcar5r'];
 function handyLOD(pfad){
   if(!MOBIL) return pfad;
   return HANDY_LOD.some(function(n){ return pfad.indexOf(n + '.glb') >= 0; }) ? pfad.replace('.glb', '-lo.glb') : pfad;
@@ -2942,7 +2942,7 @@ function schweifUpdate(x, y, z, tempo){
   const T = s.turbo;
   const tempoKurve = Math.pow(tempo, 1.5);
   const breite = 0.14 + tempoKurve * 0.35 + 1.25 * T;           // Turbo: 2,8 m breiter Lichtteppich
-  const hell = (0.3 + tempoKurve * 0.4) * (1 - T) + 0.5 * T;   // additiv auf hellem Asphalt: mehr kippt ins Weiße
+  const hell = ((0.3 + tempoKurve * 0.4) * (1 - T) + 0.5 * T) * (1 - 0.8 * S.f.rutsch);   // additiv auf hellem Asphalt: mehr kippt ins Weiße
   const puls = 1 + 0.12 * T * Math.sin(performance.now() * 0.012);
   const p = s.geo.attributes.position.array, co = s.geo.attributes.color.array;
   for(let i = 0; i < s.N; i++){
@@ -4015,7 +4015,7 @@ function fahrerAnimieren(kurbel, steer, dt){
   }
   // Räder rollen ab: Winkel = Strecke / Radius (vorwärts heißt negativ um x)
   const roll = -S.dist / 0.375;
-  t.rad_h.rotation.x = roll; t.rad_v.rotation.x = roll;
+  t.rad_h.rotation.x = FAHR ? S.f.rollH : roll; t.rad_v.rotation.x = roll;   // blockiertes Hinterrad steht
   // Speichen verschwimmen mit dem Tempo, im Turbo glüht der Reifen
   if(_radMat){
     const v = S.speed * turboSpeedMult();
@@ -4048,21 +4048,23 @@ function fahrerAnimieren(kurbel, steer, dt){
   const k = 1 - Math.pow(0.0005, dt);
   t._lenk = (t._lenk || 0) + (steer - (t._lenk || 0)) * k;
   const l = t._lenk;
-  t.lenkung.rotation.y = -l * 0.32;
+  // Lenker: langsam voller Einschlag, schnell nur wenige Grad; beim Einlenken kurz gegen die Kurve (Gegenlenken)
+  const einschlag = FAHR ? l * (0.34 - 0.27 * Math.min(1, S.speed * turboSpeedMult() / 24)) - (S.f.soll - S.f.neig) * 0.13 : l * 0.32;
+  t.lenkung.rotation.y = -einschlag;
   // Oberkörper: bei Tempo tiefer über dem Lenker, im Sitzen ein leichtes Nicken
   // im Tritt, im Wiegetritt Pendeln gegen das Rad. Negativ heißt nach vorn.
   const tempo = Math.min(1, S.speed / CFG.maxSpeed);
-  const rx = -t.rumpfVor - tempo * 0.06 - st * 0.14 + Math.sin(kurbel * 2) * 0.018 * (1 - st);
+  const rx = -t.rumpfVor - tempo * 0.06 - st * 0.14 + Math.sin(kurbel * 2) * 0.018 * (1 - st) - (FAHR ? S.f.nick * 1.4 + S.f.feder * 2.2 : 0);   // Bremsen: Arme stützen, Oberkörper kommt hoch
   t.rumpf.rotation.x = rx;
-  t.rumpf.rotation.z = -l * 0.10 - Math.sin(kurbel) * 0.07 * st;
+  t.rumpf.rotation.z = (FAHR ? S.lean * 0.28 : -l * 0.10) - Math.sin(kurbel) * 0.07 * st;
   t.rumpf.rotation.y = -l * 0.08;
   t.kopf.rotation.x = -rx * 0.8;                      // Blick bleibt auf der Straße
   t.kopf.rotation.y = -l * 0.35;
-  t.kopf.rotation.z = -t.rumpf.rotation.z * 0.6;
+  t.kopf.rotation.z = FAHR ? -(t.rumpf.rotation.z + S.lean) * 0.6 : -t.rumpf.rotation.z * 0.6;   // Augen bleiben waagrecht
   // Hände bleiben am Lenker: halber Ausgleich der Rumpfneigung, dazu folgen
   // sie dem eingeschlagenen Lenker (links vor, rechts zurück).
   const ax = -rx * 0.5 - t.huefteHoch * 1.2;          // höhere Hüfte: Arme etwas tiefer an den Lenker
-  t.arm_l.rotation.x = ax + l * 0.16; t.arm_r.rotation.x = ax - l * 0.16;
+  t.arm_l.rotation.x = ax + einschlag * 0.5; t.arm_r.rotation.x = ax - einschlag * 0.5;
   t.arm_l.rotation.z = -t.rumpf.rotation.z * 0.7; t.arm_r.rotation.z = -t.rumpf.rotation.z * 0.7;
   // Wurf: rechter Arm löst sich vom Lenker, holt über den Kopf aus
   if(S.throwAnim){
@@ -4860,6 +4862,7 @@ function abbiegerSteuern(dt){
         continue;
       }
     }
+    autoFahrwerk(a.g, a.phase === 'warten' ? 0 : a.v, 0, -1, dt);
     // Kollision mit dem Fahrer: Hülle mit der Drehung mitführen
     const th = a.g.rotation.y, cs = Math.abs(Math.cos(th)), sn = Math.abs(Math.sin(th));
     const hx = cs * a.half.x + sn * a.half.z, hz = sn * a.half.x + cs * a.half.z;
@@ -5510,8 +5513,11 @@ function strassenDetails(group){
   for(const sx of [-1, 1]) for(let z = -L / 2 + 6 + Math.random() * 8; z < L / 2; z += 18 + Math.random() * 8)
     flaeche(T.gully, 0.36, 0.52, sx * (CFG.roadHalf - 0.25), z);
   // Kanaldeckel in den Spuren
-  for(let k = 0; k < 2; k++)
-    flaeche(T.deckel, 0.7, 0.7, (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 2.2), -L / 2 + Math.random() * L, Math.random() * 6);
+  group.userData.buckel = [];
+  for(let k = 0; k < 2; k++){
+    const m = flaeche(T.deckel, 0.7, 0.7, (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 2.2), -L / 2 + Math.random() * L, Math.random() * 6);
+    group.userData.buckel.push({x: m.position.x, z: m.position.z});          // fahrBuckel() rüttelt dort
+  }
   // Flickstellen abgeschaltet: die dunklen Rechtecke sahen aus wie Kisten auf der Fahrbahn
   for(let k = 0; k < 0; k++){
     const w = 0.8 + Math.random() * 2.4, l = 0.8 + Math.random() * 3.5;
@@ -6647,6 +6653,7 @@ const AUTO_BILDER = [
 })();
 
 var carTemplates = [];
+const AUFBAU_Y = 0.4;                // Höhe der Nick- und Wankachse
 // Weicher dunkler Fleck unter Fahrzeugen: Umgebungsverdeckung am Boden. Ohne ihn
 // schweben die Autos, denn der Sonnenschatten fällt schräg daneben.
 var kontaktTex = null;
@@ -6674,16 +6681,21 @@ function kontaktSchatten(b, l, staerke){
 // Laenge — vorher wurde jedes Auto auf 4,1 m gezogen.
 // Meshy-Autos aus Pauls Downloads (01.11.2026) statt der Blender-Kisten: Käfer,
 // VW-Bus, Kombi, Fastback, Cabrio, SUV. Viertes Feld ist die echte Länge.
-[[null,'assets/getkong-mcar1.glb',true,4.08],    // Käfer beige
- [null,'assets/getkong-mcar2.glb',true,4.30],    // VW-Bus mint/weiß
- [null,'assets/getkong-kombi.glb',true,4.70],    // Kombi, Details aus dem 444k-Original gebacken (blender/auto_backen.py); eine Datei für Desktop und Handy
- [null,'assets/getkong-mcar4.glb',true,4.40],    // Fastback rot
- [null,'assets/getkong-mcar5.glb',true,3.95],    // Cabrio pink
- [null,'assets/getkong-mcar6.glb',true,4.55]].forEach(function(pair){
+[[null,'assets/getkong-mcar1r.glb',true,4.08],    // Käfer beige
+ [null,'assets/getkong-mcar2r.glb',true,4.30],    // VW-Bus mint/weiß
+ [null,'assets/getkong-kombir.glb',true,4.70],    // Kombi, Details aus dem 444k-Original gebacken (blender/auto_backen.py); eine Datei für Desktop und Handy
+ [null,'assets/getkong-mcar4r.glb',true,4.40],    // Fastback rot
+ [null,'assets/getkong-mcar5r.glb',true,3.95],    // Cabrio pink
+ [null,'assets/getkong-suv.glb',true,4.55]].forEach(function(pair){
   loadGLB(pair[0], handyLOD(pair[1]), function(gltf){
     const m = gltf.scene;
+    const achsen = autoRaeder(m, pair[1]);
     normalizeModel(m, pair[3] || 4.1, pair[2]);
     const wrap = new THREE.Group(); wrap.add(m); wrap.userData.datei = pair[1];
+    // Aufbau (Karosserie, Lampen, Dachlast) getrennt vom Fahrwerk: er nickt und wankt, die Räder nicht
+    wrap.updateMatrixWorld(true);
+    for(const o of achsen){ wrap.attach(o); o.rotation.set(0, 0, 0); }
+    const aufbau = new THREE.Group(); aufbau.name = 'aufbau'; aufbau.position.y = AUFBAU_Y; m.position.y -= AUFBAU_Y; aufbau.add(m); wrap.add(aufbau);
     toonifyModel(wrap); addOutline(wrap, 0.03); shadowify(wrap);
     const kiste = new THREE.Box3().setFromObject(wrap);
     const mass = kiste.getSize(new THREE.Vector3());
@@ -6696,7 +6708,7 @@ function kontaktSchatten(b, l, staerke){
     const heckZ = kiste.max.z + 0.015, frontZ = kiste.min.z - 0.015, bx = mass.x / 2 - 0.3;
     const lampe = function(name, w, h, x, z, dreh){
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, toneMapped: false, depthWrite: false}));
-      m.name = name; m.position.set(x, hoeheL, z); if(dreh) m.rotation.y = Math.PI; m.renderOrder = 3; wrap.add(m); return m;
+      m.name = name; m.position.set(x, hoeheL - AUFBAU_Y, z); if(dreh) m.rotation.y = Math.PI; m.renderOrder = 3; aufbau.add(m); return m;
     };
     for(const sx of [-1, 1]){
       lampe('bremse', 0.26, 0.11, sx * bx, heckZ, false);
@@ -7298,6 +7310,76 @@ const DACH_M = {
   brett: ['#f3d27a', '#8fd0c6', '#f29c8f', '#f2ead3', '#b8a3d1'].map(function(c){ return new THREE.MeshStandardMaterial({color: c, roughness: 0.35}); }),
   koffer: ['#8a5a3b', '#4f7f7a', '#b34f3f', '#d8c39a'].map(function(c){ return new THREE.MeshStandardMaterial({color: c, roughness: 0.7}); })
 };
+// ---------- Räder aus Code ----------
+// Die Modelle bringen ihre Räder nicht mehr mit (blender/raeder_trennen.mjs). In extras.raeder stehen
+// Lage und Maße, hier entstehen je Achse ein Netz mit Reifen, Felge und Nabe: scharf, drehbar, 0 Byte Download.
+const RAD_MAT = (function(){
+  const t = new THREE.DataTexture(new Uint8Array([0, 235, 0, 255,  0, 82, 205, 255]), 2, 1, THREE.RGBAFormat); t.needsUpdate = true;   // links Gummi, rechts Metall
+  return new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, metalness: 1, roughnessMap: t, metalnessMap: t, side: THREE.DoubleSide});
+})();
+const FELGEN = {'mcar1r': 'kappe', 'mcar2r': 'kappe', 'kombir': 'stahl', 'mcar4r': 'stahl', 'mcar5r': 'speiche5', 'suv': 'speiche10'};
+function radGeo(r, b, stil){
+  const seg = MOBIL ? 20 : 30, pos = [], nor = [], col = [], uv = [];
+  const dazu = function(g, farbe, metall, mat){
+    if(mat) g.applyMatrix4(mat);
+    const x = g.index ? g.toNonIndexed() : g, p = x.attributes.position, n = x.attributes.normal;
+    for(let i = 0; i < p.count; i++){ pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(farbe[0], farbe[1], farbe[2]); uv.push(metall ? 0.75 : 0.25, 0.5); }
+  };
+  const liegen = new THREE.Matrix4().makeRotationZ(-Math.PI / 2);        // Drehachse y → x, Außenseite +x
+  const dreh = function(pts, farbe, metall, s){ dazu(new THREE.LatheGeometry(pts.map(function(q){ return new THREE.Vector2(q[0] * r, q[1] * b); }), s || seg), farbe, metall, liegen); };
+  const GUMMI = [0.018, 0.018, 0.020], FLANKE = [0.028, 0.028, 0.030], SCHWARZ = [0.006, 0.006, 0.007], CHROM = [0.72, 0.73, 0.74], SILBER = [0.42, 0.43, 0.44];
+  const LACKF = stil === 'kappe' ? [0.62, 0.57, 0.45] : [0.30, 0.31, 0.32];
+  dreh([[0.97, -0.44], [1, -0.32], [1, 0.32], [0.97, 0.44]], GUMMI);                                   // Lauffläche
+  dreh([[0.97, 0.44], [0.86, 0.5], [0.68, 0.47], [0.645, 0.42]], FLANKE);                               // Flanke außen
+  dreh([[0.97, -0.44], [0.6, -0.48], [0.0001, -0.40]], SCHWARZ);                                       // Rückseite zu
+  dreh([[0.665, 0.44], [0.63, 0.45], [0.60, 0.38], [0.58, 0.10]], stil === 'kappe' ? CHROM : SILBER, true);   // Felgenhorn
+  const n = stil === 'speiche10' ? 10 : stil === 'speiche5' ? 5 : stil === 'kappe' ? 10 : 8;
+  const q = new THREE.Matrix4(), v = new THREE.Matrix4();
+  if(/^speiche/.test(stil)){
+    dreh([[0.60, 0.06], [0.0001, 0.06]], SCHWARZ);
+    dreh([[0.34, 0.09], [0.33, 0.11], [0.0001, 0.11]], [0.10, 0.10, 0.10], true);                        // Bremsscheibe
+    for(let i = 0; i < n; i++){
+      const br = (n === 5 ? 0.17 : 0.075) * r, sp = new THREE.BoxGeometry(b * 0.16, r * 0.52, br), p = sp.attributes.position;
+      for(let k = 0; k < p.count; k++) if(p.getY(k) > 0) p.setZ(k, p.getZ(k) * (n === 5 ? 0.72 : 1.25));   // Speiche läuft aus
+      sp.computeVertexNormals();
+      q.makeRotationX(i / n * 6.2832).multiply(v.makeTranslation(b * 0.30, r * 0.35, 0)); dazu(sp, SILBER, true, q);
+    }
+    dreh([[0.15, 0.28], [0.14, 0.42], [0.09, 0.46], [0.0001, 0.46]], SILBER, true, 16);
+  } else {
+    dreh([[0.60, 0.16], [0.50, 0.30], [0.36, 0.30], [0.30, 0.24], [0.0001, 0.24]], LACKF, stil !== 'kappe');   // Stahlscheibe
+    for(let i = 0; i < n; i++){                                                                          // Lüftungslöcher
+      const lo = new THREE.CircleGeometry(r * (stil === 'kappe' ? 0.05 : 0.066), 8); lo.applyMatrix4(v.makeRotationY(Math.PI / 2));
+      lo.applyMatrix4(v.makeScale(1, 0.75, 1.25)); q.makeRotationX(i / n * 6.2832).multiply(v.makeTranslation(b * 0.315, r * 0.445, 0)); dazu(lo, SCHWARZ, false, q);
+    }
+    if(stil === 'kappe') dreh([[0.35, 0.29], [0.33, 0.37], [0.24, 0.46], [0.12, 0.50], [0.0001, 0.51]], CHROM, true);
+    else {
+      dreh([[0.15, 0.24], [0.14, 0.36], [0.0001, 0.38]], [0.05, 0.05, 0.05], false, 14);
+      for(let i = 0; i < 4; i++){ const mu = new THREE.BoxGeometry(b * 0.1, r * 0.05, r * 0.05); q.makeRotationX((i + 0.5) / 4 * 6.2832).multiply(v.makeTranslation(b * 0.27, r * 0.22, 0)); dazu(mu, CHROM, true, q); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+// Achsen ins rohe Modell setzen (vor normalizeModel: Höhe und Länge stimmen sonst nicht)
+function autoRaeder(m, datei){
+  let E = null; m.traverse(function(o){ if(o.userData && o.userData.raeder) E = o.userData.raeder; });
+  if(!E) return [];
+  const stil = FELGEN[(datei.match(/getkong-([a-z0-9]+)/) || [])[1]] || 'stahl', laengs = E.achse;
+  return E.raeder.map(function(R){
+    const b = R.aussen - R.innen, mitte = (R.aussen + R.innen) / 2, eins = radGeo(R.r, b, stil), zwei = eins.clone();
+    eins.translate(mitte, 0, 0); zwei.rotateY(Math.PI); zwei.translate(-mitte, 0, 0);
+    const g = new THREE.BufferGeometry(), n = eins.attributes.position.count;
+    for(const k of ['position', 'normal', 'color', 'uv']){
+      const A = eins.attributes[k], arr = new Float32Array(A.array.length * 2); arr.set(A.array); arr.set(zwei.attributes[k].array, A.array.length);
+      g.setAttribute(k, new THREE.BufferAttribute(arr, A.itemSize));
+    }
+    const o = new THREE.Mesh(g, RAD_MAT); o.name = 'achse';
+    if(laengs === 'x'){ o.position.set(R.l, R.y, E.mitte); o.rotation.y = Math.PI / 2; } else o.position.set(E.mitte, R.y, R.l);
+    m.add(o); return o;
+  });
+}
 const DACH_GEO = {kugel: new THREE.SphereGeometry(1, 16, 8), quader: new THREE.BoxGeometry(1, 1, 1)};
 function dachLast(klon, tpl){
   if(/mcar5/.test(tpl.userData.datei || '')) return;         // Cabrio hat kein Dach
@@ -7326,7 +7408,7 @@ function dachLast(klon, tpl){
     q(DACH_M.streifen, 0.04, 0.02, n * 0.5, 0, 0.36, 0);
   }
   last.traverse(function(o){ if(o.isMesh){ o.castShadow = !MOBIL; o.receiveShadow = true; } });
-  klon.add(last);
+  last.position.y -= AUFBAU_Y; (klon.getObjectByName('aufbau') || klon).add(last);
 }
 function makeCar(){
   // Die Fototextur-Boxen sind im Low-Poly-Stil aus: Fotolack neben Farbflächen
@@ -9063,7 +9145,7 @@ function resetGame(){
   wolkenNeuSetzen();
   S.leap = null; S.pendingLeap = null; S.trick = null; S.throwFx = null;
   S.onCurb = false; S.hintShown = false;
-  player.rotation.set(0,0,0); S.vx = 0; S.lean = 0; S.kurbel = 0;
+  player.rotation.set(0,0,0); S.vx = 0; S.lean = 0; S.kurbel = 0; S.f = fahrNeu(); S.f.vAlt = S.speed; bremsspurLeeren();
   S.carTimer = 0.4; S.pedTimer = 1.5; S.ueberraschT = 4 + Math.random() * 3;
   S.vorfuellen = true;                // erstes Update füllt die Straße mit Verkehr
   for(const c of cars) scene.remove(c.g); cars.length = 0; abbiegerLeeren();
@@ -10568,6 +10650,107 @@ function windUpdate(dt){
   wind.linien.geometry.attributes.position.needsUpdate = true;
 }
 
+// ---------- Fahrdynamik (28.12.2026) ----------
+// Das Rad rutscht nicht mehr seitlich: Erst kippt es in die Kurve (S.f.neig), daraus entsteht die
+// Seitwärtsbewegung, und die Nase zeigt dorthin, wohin es fährt. Ein Spurwechsel dauert 0,38–0,43 s
+// (vorher bei jedem Tempo 0,37 s), im Schritttempo kommt man nur so schnell zur Seite, wie man rollt.
+// Rückweg zum Vergleich: ?fahr=alt
+const FAHR = !/fahr=alt/.test(location.search);
+const FAHR_K = 8, FAHR_G = 55, FAHR_KIPP = 26, FAHR_MAX = Math.tan(0.52);   // Regler, Seitenkraft, Kipptempo, höchstens 30°
+function fahrNeu(){ return {neig: 0, soll: 0, nick: 0, nickV: 0, feder: 0, federV: 0, druck: 0, rutsch: 0, rutschT: 0, vAlt: 0, rollH: 0, spurZ: 0, klangT: 0}; }
+S.f = fahrNeu();
+function fahrLenken(steer, v, dt){
+  const f = S.f;
+  const vq = Math.min(CFG.steerSpeed, v * 0.6);
+  const griff = (1.12 - 0.3 * Math.min(1.3, v / CFG.maxSpeed)) * (1 - 0.18 * NACHT_U.value) * (1 - 0.35 * f.rutsch);   // schnell: weitere Bögen, nass oder blockiert: weniger Halt
+  f.soll = Math.max(-FAHR_MAX, Math.min(FAHR_MAX, (steer * vq - S.vx) * FAHR_K / FAHR_G));
+  f.neig += (f.soll - f.neig) * Math.min(1, dt * FAHR_KIPP);
+  S.vx += f.neig * FAHR_G * griff * dt;
+}
+// Gas: kräftiger Antritt, oben zäh. Bremse: Druck baut sich in einer Viertelsekunde auf.
+function fahrGas(v, deckel, dt){ return Math.min(deckel, v + (2 + 17 * Math.pow(Math.max(0, 1 - v / deckel), 0.55)) * dt); }
+function fahrBremse(v, dt){ const f = S.f; f.druck = Math.min(1, f.druck + dt * 4); return Math.max(CFG.minSpeed, v - (9 + 21 * f.druck) * dt); }
+// Bremsspur: ein InstancedMesh, 70 Stücke im Ring
+const BREMSSPUR = (function(){
+  const g = new THREE.PlaneGeometry(0.075, 0.62); g.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({color: 0x14120f, transparent: true, opacity: 0.42, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}), 70);
+  m.frustumCulled = false; m.renderOrder = 1; m.visible = false; scene.add(m);
+  const weg = new THREE.Matrix4().makeTranslation(0, -50, 0);
+  for(let i = 0; i < 70; i++) m.setMatrixAt(i, weg);
+  return {m, n: 0, weg, o: new THREE.Object3D()};
+})();
+function bremsspurLeeren(){ for(let i = 0; i < 70; i++) BREMSSPUR.m.setMatrixAt(i, BREMSSPUR.weg); BREMSSPUR.m.instanceMatrix.needsUpdate = true; BREMSSPUR.m.visible = false; }
+// Kanaldeckel: das Vorderrad spürt sie
+function fahrBuckel(forward){
+  for(const ch of chunks) for(const b of (ch.group.userData.buckel || [])){
+    const z = ch.group.position.z + b.z;
+    if(z < S.z - 0.5 || z >= S.z - 0.5 + forward || Math.abs(b.x - S.x) > 0.42) continue;
+    S.f.federV += 0.55; S.f.nickV += 0.25; rumble(40, 0.25, 0.15);
+    if(spielTonAn()) noiseHit(0, 0.07, {type: 'bandpass', f0: 420, f1: 180, q: 2.5, vol: 0.05});
+  }
+}
+function fahrwerkUpdate(forward, bremst, dt){
+  if(dt <= 0) return;
+  const f = S.f, v = S.speed * turboSpeedMult(), boden = S.grounded && !S.leap;
+  // Vollbremsung: das Hinterrad blockiert, zieht eine Spur und schwänzelt
+  const blockiert = bremst && f.druck >= 1 && v > 11 && boden;
+  f.rutsch += ((blockiert ? 1 : 0) - f.rutsch) * Math.min(1, dt * (blockiert ? 9 : 6));
+  if(!bremst) f.druck = Math.max(0, f.druck - dt * 6);
+  f.rutschT += dt * f.rutsch;
+  f.rollH -= forward / 0.375 * (blockiert ? 0.06 : 1);
+  if(blockiert && Math.abs(f.spurZ - S.z) > 0.55){
+    const o = BREMSSPUR.o; f.spurZ = S.z;
+    o.position.set(S.x + Math.sin(player.rotation.y) * 0.55, S.y + 0.012, S.z + 0.55); o.rotation.y = player.rotation.y; o.updateMatrix();
+    BREMSSPUR.m.setMatrixAt(BREMSSPUR.n++ % 70, o.matrix); BREMSSPUR.m.instanceMatrix.needsUpdate = true; BREMSSPUR.m.visible = true;
+  }
+  f.klangT -= dt;
+  if(blockiert && f.klangT <= 0 && spielTonAn()){ f.klangT = 0.16; noiseHit(0, 0.26, {type: 'bandpass', f0: 1500 + Math.random() * 300, f1: 1100, q: 5, vol: 0.045}); }
+  // Nicken: Bremsen taucht vorn ein, Antritt und Turbo heben das Vorderrad an
+  const a = Math.max(-34, Math.min(45, (v - f.vAlt) / dt)); f.vAlt = v;
+  const nickSoll = boden ? (a < 0 ? a * 0.0021 : a * 0.0032) : 0;
+  f.nickV += ((nickSoll - f.nick) * 150 - f.nickV * 13) * dt; f.nick = Math.max(-0.1, Math.min(0.16, f.nick + f.nickV * dt));
+  // Reifen und Asphalt: feines Rütteln, das mit dem Tempo wächst (ersetzt das zufällige Kamerazittern)
+  if(boden){ fahrBuckel(forward); f.federV += (Math.random() - 0.5) * Math.min(1.5, v / CFG.maxSpeed) * 17 * dt * Math.min(2, 0.0167 / dt); }
+  const schritte = dt > 0.03 ? 3 : 1, h = dt / schritte;
+  for(let i = 0; i < schritte; i++){ f.federV += (-620 * f.feder - 15 * f.federV) * h; f.feder += f.federV * h; }
+  f.feder = Math.max(-0.05, Math.min(0.05, f.feder));
+}
+// Schräglage fürs Bild: Kippen + Bogen + die sichtbare Straßenkurve (v² · Krümmung)
+function fahrLage(dt){
+  const f = S.f, v = S.speed * turboSpeedMult();
+  const kurve = S.leap ? 0 : Math.max(-0.17, Math.min(0.17, Math.atan(v * v * 2 * BIEGUNG.x / 9.8)));
+  const ziel = -((0.45 + 0.55 * Math.min(1, v / 20)) * Math.atan(f.neig) + 0.13 * S.vx / CFG.steerSpeed + kurve);
+  S.lean += (ziel - S.lean) * Math.min(1, dt * 13);
+  player.rotation.order = 'YXZ';
+  if(!S.trick) player.rotation.y = -Math.atan2(S.vx, Math.max(v, 3)) * 0.85 + f.rutsch * Math.sin(f.rutschT * 11) * 0.075;
+  player.rotation.z = S.lean + (S.leap ? Math.sin(S.leap.t * 3) * 0.05 : 0);
+  player.rotation.x = (S.leap ? -0.25 * Math.sin(Math.PI * Math.min(1, S.leap.t / S.leap.dur)) : 0) + f.nick;
+  player.position.y = S.y + Math.sin(Math.abs(f.nick)) * 0.55 + f.feder;   // gedreht wird um das Rad, das am Boden bleibt
+}
+
+// ---------- Fahrwerk der Autos ----------
+// Räder rollen, die Karosserie nickt beim Bremsen und neigt sich in Kurven.
+function autoFahrwerk(g, v, vx, dir, dt){
+  let T = g._fw;
+  if(T === undefined){
+    const auf = g.getObjectByName('aufbau'), rad = [];
+    g.traverse(function(o){ if(o.name === 'achse') rad.push(o); });
+    T = g._fw = auf ? {auf, rad, klon: auf.parent, v, w: Math.random() * 6, nick: 0, nickV: 0, wank: 0, wankV: 0, th: null} : null;
+  }
+  if(!T || dt <= 0 || Math.abs(g.position.z - S.z) > 130) return;
+  // Bei vollem Tempo stünden die Speichen im 60-Hz-Bild still oder liefen rückwärts: weich deckeln
+  T.w -= 17 * Math.tanh(Math.abs(v) / 0.33 / 17) * dt;
+  for(const o of T.rad) o.rotation.x = T.w;
+  T.klon.rotation.y += (dir * Math.atan2(vx, Math.max(Math.abs(v), 4)) * 0.8 - T.klon.rotation.y) * Math.min(1, dt * 6);
+  const th = g.rotation.y + T.klon.rotation.y, dreh = T.th === null ? 0 : (th - T.th) / dt; T.th = th;
+  const a = Math.max(-14, Math.min(10, (v - T.v) / dt)); T.v = v;
+  const h = Math.min(dt, 0.033);
+  T.nickV += ((a * 0.0042 - T.nick) * 70 - T.nickV * 6.5) * h; T.nick += T.nickV * h;
+  T.wankV += ((-Math.max(-12, Math.min(12, dreh * v)) * 0.0075 - T.wank) * 60 - T.wankV * 6) * h; T.wank += T.wankV * h;
+  T.auf.rotation.x = T.nick; T.auf.rotation.z = T.wank;
+}
+
 function update(dt){
   // --- speed ---
   const up   = keys['ArrowUp']   || (!demo && (boostHeld || gp.gas || stickZustand.y < 0));
@@ -10580,12 +10763,12 @@ function update(dt){
   if(S.lieferBoost){ S.lieferBoost.t -= dt; if(S.lieferBoost.t <= 0) S.lieferBoost = null; }
   const deckel = S.lieferBoost ? V_LIEFERBOOST : CFG.maxSpeed;
   if(S.lieferBoost && !down) S.targetSpeed = Math.max(S.targetSpeed, V_LIEFERBOOST);
-  else if(up) S.targetSpeed = Math.min(deckel, S.targetSpeed + CFG.accel*dt);
-  else if(down) S.targetSpeed = Math.max(CFG.minSpeed, S.targetSpeed - CFG.brake*dt);
+  else if(up) S.targetSpeed = FAHR ? Math.max(S.targetSpeed, fahrGas(S.targetSpeed, deckel, dt)) : Math.min(deckel, S.targetSpeed + CFG.accel*dt);
+  else if(down) S.targetSpeed = FAHR ? fahrBremse(S.targetSpeed, dt) : Math.max(CFG.minSpeed, S.targetSpeed - CFG.brake*dt);
   else S.targetSpeed += (grundTempo - S.targetSpeed) * Math.min(1, dt * 0.6);
   if(S.targetSpeed > deckel) S.targetSpeed = Math.max(deckel, S.targetSpeed - 6 * dt);
   const vVorher = S.speed;
-  S.speed += (S.targetSpeed - S.speed) * Math.min(1, dt * (S.targetSpeed < S.speed ? 3.4 : 2.4));
+  S.speed += (S.targetSpeed - S.speed) * Math.min(1, dt * (S.targetSpeed < S.speed ? (FAHR ? 6 : 3.4) : (FAHR ? 4 : 2.4)));
   // Beschleunigung geglättet: treibt Kamera-Zug, Sichtfeld-Stoß und Fahrtwind
   S.beschl = (S.beschl || 0) + (((S.speed - vVorher) / Math.max(dt, 1e-3)) - (S.beschl || 0)) * Math.min(1, dt * 6);
   if(S.schub){ S.schub.t -= dt; if(S.schub.t <= 0) S.schub = null; }
@@ -10633,7 +10816,7 @@ function update(dt){
       S.vy += CFG.gravity * dt;
       S.y += S.vy * dt;
       if(S.y <= baseY){
-        if(!S.grounded && S.vy < -3){ stauchen(Math.min(0.55, -S.vy * 0.05)); }
+        if(!S.grounded && S.vy < -3){ S.f.federV -= Math.min(1.1, -S.vy * 0.14); S.f.nickV -= 0.35; stauchen(Math.min(0.55, -S.vy * 0.05)); }
         S.y = baseY; S.vy = 0; S.grounded = true;
       }
     } else {
@@ -10656,7 +10839,9 @@ function update(dt){
   }
   // Im Mega-Sprung darf gelenkt werden — sonst sind das zwei Sekunden Zuschauen
   // Seitwaerts mit Traegheit: ein Rad versetzt nicht schlagartig.
-  S.vx = (S.vx || 0) + (steer * CFG.steerSpeed * (S.leap ? 0.75 : 1) - (S.vx || 0)) * Math.min(1, dt * 7);
+  S.vx = S.vx || 0;
+  if(FAHR && !S.leap) fahrLenken(steer, S.speed * turboSpeedMult(), dt);
+  else { S.vx += (steer * CFG.steerSpeed * (S.leap ? 0.75 : 1) - S.vx) * Math.min(1, dt * 7); S.f.neig *= Math.max(0, 1 - dt * 6); }
   S.x += S.vx * dt;
   // Für die Einführung: gefahrene Seitwärtsstrecke, nicht bloß "Taste gedrückt".
   // So zählt nur echtes Lenken, nicht ein versehentlicher Tastendruck.
@@ -10667,11 +10852,12 @@ function update(dt){
   const maxX = (curb || S.leap) ? CFG.curbXmax - 0.5 : CFG.roadHalf + GEHWEG_FAHRBAR;
   const minX = -CFG.roadHalf - GEHWEG_FAHRBAR;
   if(S.x > maxX) S.x += (maxX - S.x) * Math.min(1, dt*8);
-  if(S.x < minX) S.x = minX;
+  if(S.x < minX){ S.x = minX; if(FAHR && S.vx < 0){ S.vx = 0; S.f.neig = Math.max(0, S.f.neig); } }
+  if(FAHR && S.x > maxX && S.vx > 0) S.vx *= Math.max(0, 1 - dt * 14);
   // Bordkante: rauf oder runter gibt einen Rumpler (kleiner Hüpfer, etwas Tempo weg)
   const aufGehweg = Math.abs(S.x) > CFG.roadHalf + 0.1;
   if(S.aufGehweg !== undefined && aufGehweg !== S.aufGehweg && S.grounded && !S.leap){
-    S.vy = 1.5; S.grounded = false; S.speed *= 0.95; S.targetSpeed *= 0.97;
+    S.vy = 1.5; S.grounded = false; S.speed *= 0.95; S.targetSpeed *= 0.97; S.f.nickV += 0.5;
     shake(0.12, 0.12); rumble(60, 0.35, 0.2);
   }
   S.aufGehweg = aufGehweg;
@@ -10710,6 +10896,7 @@ function update(dt){
     player.rotation.z = 0;
     player.rotation.x = 0;
   } else {
+    if(FAHR){ fahrwerkUpdate(forward, down, dt); fahrLage(dt); } else {
     // Kurvenlage aus der Seitwärtsbewegung, nicht aus der Taste: baut sich weich
     // auf und ist bei Tempo tiefer als im Schritttempo.
     const vLean = S.speed * turboSpeedMult();
@@ -10717,6 +10904,7 @@ function update(dt){
     S.lean = (S.lean || 0) + (sollLean - (S.lean || 0)) * Math.min(1, dt * 6);
     player.rotation.z = S.lean + (S.leap ? Math.sin(S.leap.t*3)*0.05 : 0);
     player.rotation.x = S.leap ? -0.25 * Math.sin(Math.PI*Math.min(1,S.leap.t/S.leap.dur)) : 0;
+    }
   }
   // wheels roll
   for(const w of wheels) w.rotation.x -= (forward) / 0.34;
@@ -11105,6 +11293,7 @@ function update(dt){
     if(c.g.position.z > S.z + 30 || c.g.position.z < S.z - 520){
       scene.remove(c.g); cars.splice(i,1); continue;
     }
+    autoFahrwerk(c.g, c.v, dt > 0 && c._xAlt !== undefined ? (c.g.position.x - c._xAlt) / dt : 0, dirC, dt); c._xAlt = c.g.position.x;
     // Beim Vorbeifahren kommt kein Klang mehr: kein Einzelgeräusch, keine Hupe.
     // Den Verkehr trägt allein die Dauerschleife; gehupt wird nur gelegentlich
     // in der Ferne.
@@ -11241,11 +11430,11 @@ function update(dt){
   S.kamZug = (S.kamZug || 0) + (Math.max(-1.2, Math.min(1.0, (S.beschl || 0) * 0.09)) - (S.kamZug || 0)) * Math.min(1, dt * 4);
   S.kamStoss = (S.kamStoss || 0) * Math.pow(0.02, dt);
   // 18.11.2026 (Paul: „Perspektive etwas weiter von oben"): 2,35 → 3,5 m, Abstand bleibt 5,0 m.
-  const camY = 3.5 + hoch * 1.0 - kt * 0.32 + S.y * 0.8;        // tiefer bei Tempo: der Boden rauscht dichter vorbei
+  const camY = 3.5 + hoch * 1.0 - kt * 0.32 + S.y * 0.8 + (FAHR ? S.f.feder * 0.8 : 0);        // tiefer bei Tempo: der Boden rauscht dichter vorbei
   // In der Pause steht das Bild still: Zittern und Wackler würfeln sonst jedes Bild
   // neu, obwohl die Zeit steht (der Wackler-Countdown läuft mit dt = 0 nie ab).
   const pauseRuhig = typeof pausiert !== 'undefined' && pausiert;
-  const zitter = S.grounded && S.mode === 'play' && !pauseRuhig ? kt * kt * 0.034 : 0;
+  const zitter = S.grounded && S.mode === 'play' && !pauseRuhig ? kt * kt * (FAHR ? 0.010 : 0.034) : 0;
   // window.__nah = true rückt die Kamera zum Prüfen von Rider und Rad heran
   if(window.__nah){
     camera.position.set(S.x + 1.9, 1.35, S.z + 3.4);
@@ -11254,7 +11443,8 @@ function update(dt){
     camera.position.set(S.x * 0.65 + S.kamStoss + (Math.random() - 0.5) * zitter, camY + (Math.random() - 0.5) * zitter,
                         S.z + 5.0 + hoch * 1.6 - kt * 0.8 + S.kamZug);
   }
-  camera.lookAt(S.x * 0.9, S.y + 0.85 - kt * 0.12 - hoch * 0.3, S.z - 9 - hoch * 4);
+  camera.lookAt(S.x * 0.9 + (FAHR ? S.vx * 0.07 : 0), S.y + 0.85 - kt * 0.12 - hoch * 0.3, S.z - 9 - hoch * 4);
+  if(FAHR && !window.__nah) camera.rotateZ(S.lean * 0.14);      // der Horizont kippt leicht mit
   if(shakeT > 0 && !pauseRuhig){ // Screen-Shake
     shakeT -= dt;
     const k = Math.max(0, shakeT / shakeDur) * shakeMag;
@@ -11457,7 +11647,7 @@ function autoNachtTeile(wrap, bx, hoeheL, frontZ, heckZ, mass){
   const lx = Math.max(0.32, bx - 0.04), ly = Math.max(0.5, hoeheL - 0.06);
   for(const sx of [-1, 1]){
     const linse = new THREE.Mesh(AUTO_LINSE_GEO, AUTO_LINSE);
-    linse.position.set(sx * lx, ly, frontZ - 0.01); linse.rotation.y = Math.PI; linse.name = 'scheinw'; wrap.add(linse);
+    linse.position.set(sx * lx, ly - AUFBAU_Y, frontZ - 0.01); linse.rotation.y = Math.PI; linse.name = 'scheinw'; wrap.getObjectByName('aufbau').add(linse);
     if(MOBIL) continue;                                  // Handy: Lichthof und Bodenfleck genügen
     const kegel = new THREE.Mesh(AUTO_KEGEL_GEO, AUTO_KEGEL);
     kegel.position.set(sx * lx, ly, frontZ - 0.04); kegel.name = 'scheinw'; wrap.add(kegel);
