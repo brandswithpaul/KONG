@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#162114">
 <title>GETKONG RUN</title>
+<script>if(matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches)) document.documentElement.classList.add('touch');</script>
 <style>
   /* Switzer — lokal, kein CDN. Variable Font: eine Datei für alle Gewichte. */
   @font-face{
@@ -49,81 +50,6 @@
     font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.03em;
     border-radius:12px 8px 12px 8px;padding:.32em 1.05em;transform:skewX(-8deg)}
   .pill.dark{background:#24401f;color:var(--lime)}
-  /* HUD: Cockpit — ein Panel pro Ecke */
-  #hud{position:fixed;inset:0;pointer-events:none;display:none}
-  .corner{position:absolute;min-width:150px;padding:10px 14px;
-    background:linear-gradient(165deg, rgba(22,33,20,.72), rgba(22,33,20,.42));
-    border:2.5px solid rgba(194,230,126,.55);border-radius:18px;backdrop-filter:blur(3px);
-    box-shadow:0 0 0 2px rgba(11,16,10,.55), 0 6px 18px rgba(0,0,0,.35)}
-  #cTL{top:14px;left:14px}
-  #cTR{top:14px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-  /* Tacho unten links, Turbo unten rechts — beide ohne Panel, sie stehen frei */
-  #cBL{position:absolute;bottom:18px;left:18px}
-  #cBR{position:absolute;bottom:16px;right:16px;display:flex;align-items:flex-end;gap:12px}
-  /* Chips für Multiplikator und Lieferungen */
-  #tlchips{display:flex;gap:7px;margin-top:5px}
-  /* Handy: Abstand zum Rekord unter den Metern (am Desktop steht die Ranglistenzeile) */
-  #rekordZeile{display:none;margin-top:3px;font-family:var(--klein);font-weight:700;font-size:12px;
-    letter-spacing:.08em;text-transform:uppercase;color:var(--lime);white-space:nowrap}
-  .lebenZahl{display:none;font-family:var(--font);font-weight:900;font-style:italic;font-size:26px;
-    line-height:1;color:#fdf8ea;text-shadow:0 2px 8px rgba(0,0,0,.7);margin-left:2px}
-  .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:99px;
-    background:rgba(194,230,126,.16);border:1.5px solid rgba(194,230,126,.45);
-    font-family:var(--font);font-weight:700;font-size:clamp(9px,1.3vw,11px);
-    color:var(--lime);letter-spacing:.04em;font-variant-numeric:tabular-nums}
-  .brocIcon{width:11px;height:11px;fill:none;stroke:var(--lime);stroke-width:1.8;
-    stroke-linejoin:round;stroke-linecap:round}
-  .hudline.big small{font-family:var(--klein);font-style:normal;font-size:.38em;
-    font-weight:600;opacity:.75;margin-left:.18em}
-  /* Rundtacho: ein Bogen, der sich mit dem Tempo füllt */
-  #tacho{position:relative;width:clamp(150px,23vw,215px);height:clamp(150px,23vw,215px)}
-  #tacho svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-  .tachoBahn{fill:none;stroke:rgba(11,16,10,.55);stroke-width:15;stroke-linecap:round}
-  .tachoWert{fill:none;stroke:var(--lime);stroke-width:13;stroke-linecap:round;
-    stroke-dasharray:0 999;filter:drop-shadow(0 0 6px rgba(194,230,126,.5));
-    transition:stroke-dasharray .12s linear}
-  #speedbig{position:absolute;left:0;right:0;top:52%;transform:translateY(-50%);
-    text-align:center;font-family:var(--font);font-weight:900;font-style:italic;
-    font-size:clamp(30px,5vw,44px);line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.6)}
-  #speedbig small{display:block;font-family:var(--klein);font-size:.32em;font-style:normal;
-    opacity:.7;font-weight:600;letter-spacing:.1em}
-  /* Turbo als Säule, die nach oben lädt */
-  #turboSaeule{display:flex;flex-direction:column;align-items:center;gap:6px}
-  #turbowrap{width:22px;height:clamp(104px,16vh,150px);background:rgba(11,16,10,.55);
-    border-radius:99px;overflow:hidden;display:flex;align-items:flex-end;
-    border:2.5px solid rgba(194,230,126,.55);
-    box-shadow:0 4px 14px rgba(0,0,0,.35)}
-  #turbobar{width:100%;height:0%;align-self:flex-end;background:var(--lime);border-radius:99px;
-    transition:height .15s linear}
-  #turbowrap.full #turbobar{background:var(--lime);animation:turbopulse .7s infinite alternate}
-  /* Fähigkeiten-Icons neben der Säule */
-  #faehig{display:flex;flex-direction:column;gap:8px;align-items:center;margin-bottom:2px}
-  .faehigkeit{display:flex;align-items:center;gap:5px;padding:6px 9px;border-radius:13px;
-    background:rgba(22,33,20,.7);border:2px solid rgba(194,230,126,.5);
-    font-family:var(--font);font-weight:700;font-size:12px;color:var(--lime)}
-  .faehigkeit svg{width:15px;height:15px;fill:none;stroke:var(--lime);stroke-width:2;
-    stroke-linecap:round}
-  #ammoBox{display:none}
-  #ammoBox.an{display:flex}
-  .clabel{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.65}
-  /* HUD-Zeilen: Icon + Wert, alles untereinander */
-  .hudline{display:flex;align-items:center;gap:8px;padding:2.5px 0;
-    font-family:var(--font);font-weight:650;font-size:clamp(13px,2.1vw,17px);
-    letter-spacing:.02em;line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.55);
-    font-variant-numeric:tabular-nums}
-  .hudline .hicon{width:15px;height:15px;flex:none;fill:none;stroke:var(--lime);
-    stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
-  .hudline.big{font-size:clamp(34px,6.4vw,54px);font-weight:900;font-style:italic;padding:2px 0 4px;line-height:1}
-  .hudline.big .hicon{width:20px;height:20px;stroke-width:1.9;
-    fill:rgba(194,230,126,.2)}
-  #hudname{font-weight:800;font-size:clamp(11px,1.7vw,13px);letter-spacing:.13em;
-    text-transform:uppercase;color:var(--lime);max-width:10em;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #next{margin-top:8px;display:none}
-  #nextlabel{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime);
-    text-shadow:0 1px 6px rgba(0,0,0,.6);margin-bottom:4px}
-  #nextwrap{width:min(160px,30vw);height:5px;background:rgba(245,242,232,.18);border-radius:99px;overflow:hidden}
-  #nextbar{height:100%;width:0%;background:var(--lime);border-radius:99px;transition:width .2s}
   /* ---------- Bestenliste ---------- */
   /* Bestenliste im Look der Ergebniskarte: gleiches Bild, gleiche Karte */
   #board{position:fixed;inset:0;z-index:12;display:none;
@@ -176,83 +102,8 @@
   .brow.ich{color:var(--lime);font-weight:800;text-shadow:0 0 10px rgba(194,230,126,.5)}
   .brow.ich .nm::before{content:"▸ ";color:var(--lime)}
   #boardMehr{padding:9px 20px;font-size:13px}
-  /* Platz und bester Platz stehen im linken Kasten unter der Distanz — dort
-     sucht das Auge die eigenen Zahlen, nicht am unteren Bildrand. */
-  #rangleiste{margin-top:6px;max-width:210px;display:flex;flex-direction:column;gap:1px;
-    border-top:1px solid rgba(194,230,126,.22);padding-top:5px}
-  #nextlabel{font-family:var(--klein);font-weight:700;font-size:10px;
-    letter-spacing:.1em;text-transform:uppercase;color:var(--lime);line-height:1.35}
-  #bestPlatz{font-family:var(--klein);font-size:9px;letter-spacing:.12em;
-    text-transform:uppercase;color:#fdf8ea;opacity:.5}
-  #pauseBox{position:fixed;inset:0;z-index:11;display:flex;align-items:center;
-    justify-content:center;background:rgba(11,16,10,.55);backdrop-filter:blur(4px)}
-  #pauseBox[hidden]{display:none}
-  .pauseKarte{background:rgba(16,32,26,.92);border:3px solid var(--lime);border-radius:24px;
-    padding:22px 34px;text-align:center;color:#fdf8ea;
-    box-shadow:0 0 0 3px rgba(12,26,21,.8), 0 0 38px rgba(194,230,126,.5)}
-  .pauseTitel{font-family:var(--font);font-weight:900;font-style:italic;
-    font-size:clamp(30px,6vw,44px);line-height:1;-webkit-text-stroke:3px #16281f;
-    paint-order:stroke fill}
-  .pauseText{font-family:var(--klein);font-size:11px;letter-spacing:.2em;
-    text-transform:uppercase;opacity:.7;margin-top:8px}
   #flash{position:fixed;inset:0;pointer-events:none;background:var(--lime);opacity:0;z-index:9}
-  #lvl{font-size:clamp(14px,2.6vw,18px)}
-  #hudlogo{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:clamp(90px,14vw,140px);opacity:.9}
-  /* Einführung: sitzt mittig unten, wo beim Fahren ohnehin niemand hinschaut,
-     und ist trotzdem groß genug, um aus zwei Metern Abstand lesbar zu sein. */
-  #tutBox{position:absolute;z-index:8;left:50%;bottom:clamp(90px,16vh,150px);transform:translateX(-50%);
-    display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;
-    background:rgba(14,30,25,.9);border:3px solid var(--lime);border-radius:20px;
-    padding:clamp(12px,1.8vh,20px) clamp(18px,3vw,34px);max-width:min(560px,92vw);
-    box-shadow:0 0 0 3px rgba(12,26,21,.7),0 0 40px rgba(194,230,126,.45);
-    backdrop-filter:blur(4px)}
-  #tutBox[hidden]{display:none}
-  #tutWeiter{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:9px;
-    font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.72}
-  #tutWeiter .keycap{font-size:10px;padding:2px 8px}
-  #tutBox.gut{border-color:#9bef3a;background:rgba(30,66,24,.92)}
-  #tutFortschritt{font-family:var(--klein);font-size:10px;letter-spacing:.3em;
-    color:var(--lime);opacity:.7}
-  #tutTitel{font-family:var(--font);font-weight:900;font-style:italic;text-transform:uppercase;
-    font-size:clamp(22px,4vw,38px);line-height:1;letter-spacing:.04em;
-    -webkit-text-stroke:3px #16281f;paint-order:stroke fill}
-  #tutTasten{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:0}
-  #tutTasten:empty{display:none}
-  #tutTasten .keycap{display:inline-flex;align-items:center;justify-content:center;
-    min-width:34px;height:34px;padding:0 10px;border:2px solid var(--lime);border-radius:9px;
-    background:rgba(12,26,20,.5);color:var(--lime);font-family:var(--klein);
-    font-size:14px;font-weight:700;box-shadow:0 0 14px rgba(194,230,126,.3)}
-  #tutTasten .keycap.breit{min-width:110px;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
-  #tutTasten .plus{display:flex;align-items:center;color:var(--lime);opacity:.7;font-size:16px}
-  #tutText{font-family:var(--klein);font-size:clamp(12px,1.6vw,16px);line-height:1.45;
-    color:#fdf8ea;opacity:.9;max-width:44ch}
-  #xpwrap{width:min(150px,26vw);height:6px;background:rgba(245,242,232,.18);border-radius:99px;overflow:hidden}
-  #xpbar{height:100%;width:0%;background:var(--lime);border-radius:99px;transition:width .2s}
-  #dels{font-size:clamp(11px,2vw,14px)}
-  #ammo{font-size:clamp(12px,2.2vw,15px);display:none}
   .logoimg{width:min(340px,64vw);display:block;margin:0 auto}
-  /* Alte Balken-Regeln entfernt: Tacho und Turbo-Säule stehen weiter oben. */
-  @keyframes turbopulse{from{filter:brightness(1)}to{filter:brightness(1.7)}}
-  #streakrow{display:flex;align-items:center;gap:8px}
-  #streak{display:flex;gap:5px}
-  #streak i{width:11px;height:11px;border-radius:50%;background:rgba(11,16,10,.5);display:block;
-    border:2px solid rgba(194,230,126,.4)}
-  #streak i.on{background:var(--lime);box-shadow:0 0 8px rgba(194,230,126,.85)}
-  #hint{position:absolute;bottom:120px;width:100%;text-align:center;font-size:14px;opacity:0;
-    transition:opacity .3s;letter-spacing:.02em;text-shadow:0 2px 8px rgba(0,0,0,.6)}
-  #hint b{color:var(--lime)}
-  /* Ding Dong toast — unten, nicht mitten im Bild */
-  #toast{position:absolute;bottom:150px;width:100%;text-align:center;opacity:0;transform:scale(.8)}
-  #toast .pill{font-size:clamp(26px,6vw,46px);padding:.3em 1em;
-    box-shadow:0 0 50px rgba(194,230,126,.55), 0 10px 40px rgba(0,0,0,.45)}
-  #toast .sub{margin-top:10px;font-family:var(--klein);font-size:clamp(14px,3vw,20px);
-    letter-spacing:.2em;text-transform:uppercase;color:var(--lime)}
-  #toast.show{animation:pop 1.6s ease forwards}
-  @keyframes pop{
-    0%{opacity:0;transform:scale(.55)} 10%{opacity:1;transform:scale(1.18)}
-    20%{transform:scale(.97)} 28%{transform:scale(1.03)} 34%{transform:scale(1)}
-    78%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1.06) translateY(-18px)}
-  }
   /* Overlays */
   .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at 50% 35%, rgba(40,72,36,.55), rgba(22,33,20,.96) 70%);
@@ -775,239 +626,6 @@
     box-shadow:0 0 18px rgba(194,230,126,.9);transition:width .25s}
   #ladeText{position:relative;font-family:var(--klein);font-size:11px;letter-spacing:.22em;
     text-transform:uppercase;color:#fdf8ea;opacity:.85}
-
-  /* Leben: drei Brokkolis, im Spiel klein unten, in Einblendungen groß */
-  #lives{display:flex;gap:6px;margin-top:6px;align-items:flex-end;
-    display:flex;gap:13px;z-index:6;pointer-events:none}
-  #lives .lifeIcon{width:auto;height:34px;object-fit:contain;flex:none;
-    filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));
-    filter:drop-shadow(0 3px 7px rgba(0,0,0,.6)) drop-shadow(0 0 12px rgba(194,230,126,.28))}
-  #lives .lifeIcon.weg{opacity:.22;filter:grayscale(1)}
-
-  /* Startsequenz: angemeldet, Leben, Countdown */
-  #startseq{position:fixed;inset:0;z-index:30;display:flex;
-    flex-direction:column;align-items:center;justify-content:center;gap:22px;
-    background:radial-gradient(ellipse at 50% 45%, rgba(20,40,32,.82), rgba(10,22,17,.95) 72%);
-    color:#fdf8ea;text-align:center;font-family:var(--font)}
-  #seqOk .seqName{font-family:var(--font);font-size:clamp(24px,5vw,40px);font-weight:900;font-style:italic;
-    letter-spacing:.16em;text-transform:uppercase;color:var(--lime);
-    text-shadow:0 0 26px rgba(194,230,126,.5)}
-  #seqOk .seqMsg{font-family:var(--klein);font-size:11px;letter-spacing:.3em;
-    text-transform:uppercase;opacity:.72;margin-top:8px}
-  #seqLives{display:flex;gap:26px}
-  #seqLives .lifeIcon{width:92px;height:100px;object-fit:contain;animation:popIn .45s cubic-bezier(.2,1.5,.4,1) both;
-    filter:drop-shadow(0 8px 18px rgba(0,0,0,.6)) drop-shadow(0 0 26px rgba(194,230,126,.35))}
-  #seqLives .lifeIcon:nth-child(2){animation-delay:.12s}
-  #seqLives .lifeIcon:nth-child(3){animation-delay:.24s}
-  @keyframes popIn{from{transform:scale(.2) rotate(-25deg);opacity:0}
-    to{transform:scale(1) rotate(0);opacity:1}}
-  #seqCount{font-family:var(--font);font-weight:900;font-style:italic;
-    font-size:clamp(64px,16vw,132px);line-height:1;color:#fdf8ea;
-    -webkit-text-stroke:4px #16281f;paint-order:stroke fill;
-    text-shadow:0 8px 0 rgba(10,24,18,.6)}
-  #seqCount.tick{animation:countPop .55s ease both}
-  @keyframes countPop{0%{transform:scale(1.7);opacity:0}
-    30%{transform:scale(.94);opacity:1} 100%{transform:scale(1);opacity:1}}
-
-  /* Crash-Einblendung: ein Brokkoli verschwindet */
-  #crashfx{position:fixed;inset:0;z-index:29;display:flex;
-    flex-direction:column;align-items:center;justify-content:center;gap:16px;
-    background:rgba(120,40,28,.34);backdrop-filter:blur(2px);
-    color:#fdf8ea;text-align:center;font-family:var(--font);pointer-events:none}
-  #crashfx .crashTitle{font-weight:900;font-style:italic;text-transform:uppercase;
-    font-size:clamp(34px,8vw,66px);letter-spacing:.03em;
-    -webkit-text-stroke:3px #16281f;paint-order:stroke fill;
-    text-shadow:0 6px 0 rgba(10,24,18,.55)}
-  #crashfx .crashSub{font-family:var(--klein);font-size:11px;letter-spacing:.28em;
-    text-transform:uppercase;opacity:.8}
-  #crashLives{display:flex;gap:24px}
-  #crashLives .lifeIcon{width:86px;height:94px;object-fit:contain;
-    filter:drop-shadow(0 8px 16px rgba(0,0,0,.6));transition:opacity .35s, filter .35s, transform .35s}
-  #crashLives .lifeIcon.weg{opacity:.2;filter:grayscale(1);transform:scale(.72) rotate(18deg)}
-
-  /* Touch controls */
-  /* Die Steuerung liegt über allem und reicht bis in den Bereich, den iOS für
-     die Home-Leiste freihält (safe-area). */
-  #touchui{position:fixed;inset:auto 0 0 0;display:none;z-index:6;
-    justify-content:flex-end;align-items:flex-end;pointer-events:none;
-    padding:0 max(18px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom))
-            max(18px,env(safe-area-inset-right))}
-  /* Schwebender Joystick: die ganze linke untere Fläche nimmt den Daumen an, der
-     Stick erscheint dort, wo er aufsetzt. In Ruhe steht er blass unten links. */
-  #stick{pointer-events:auto;touch-action:none;position:fixed;left:0;bottom:0;
-    width:58vw;height:62vh;z-index:6}
-  /* Der Stick sitzt fest unten links; angefasst wird überall in der linken Fläche,
-     gerechnet wird ab dem Aufsetzpunkt. */
-  #stickBasis{position:absolute;left:calc(max(18px,env(safe-area-inset-left)) + 62px);
-    bottom:calc(50px + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:.6;transition:opacity .15s;
-    width:120px;height:120px;border-radius:50%;
-    border:3px solid rgba(194,230,126,.55);background:rgba(12,26,20,.42);
-    backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;
-    box-shadow:0 0 26px rgba(194,230,126,.28), inset 0 0 22px rgba(12,26,20,.5)}
-  #stickKnopf{width:56px;height:56px;border-radius:50%;background:var(--lime);
-    border:3px solid #16281f;box-shadow:0 0 20px rgba(194,230,126,.6);
-    transition:transform .06s linear;will-change:transform}
-  #stick.aktiv #stickBasis{border-color:var(--lime);opacity:1;transition:none}
-  #stickPfeile{position:absolute;inset:6px;pointer-events:none;color:rgba(194,230,126,.75);font:700 11px/1 var(--klein)}
-  #stickPfeile span{position:absolute;letter-spacing:.12em;font-size:12px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-  #tasten{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:12px}
-  #touchui #jumpBtn{pointer-events:auto;touch-action:none;width:112px;height:112px;border-radius:50%;
-    border:3px solid #16281f;background:var(--lime);color:#16281f;
-    font-family:var(--klein);font-weight:700;font-size:14px;letter-spacing:.12em;
-    text-transform:uppercase;box-shadow:0 0 26px rgba(194,230,126,.5)}
-  #touchui #jumpBtn:active{transform:scale(.94);filter:brightness(1.12);background:var(--lime)}
-  #touchui button.klein{width:74px;height:74px;font-size:11px}
-  #touchui button{pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid var(--lime);
-    background:rgba(22,33,20,.55);color:var(--lime);font-family:var(--font);font-size:13px;
-    letter-spacing:.08em;text-transform:uppercase}
-  #touchui button:active{background:var(--lime);color:var(--ink)}
-  /* ---- Handy hochkant ----
-     Die Ecken des Cockpits sind für Maus und großen Schirm gebaut. Auf einem
-     Telefon liegt unten die Daumensteuerung, also muss alles andere nach oben
-     und schmaler werden. Tacho und Turbo wandern in eine Zeile unter die
-     Kopfzeile, statt in den Ecken zu sitzen, wo die Daumen hingreifen. */
-  @media (pointer:coarse) and (max-width:820px), (pointer:coarse) and (max-height:500px){
-    #touchui{display:flex}
-    #cTL{top:calc(8px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:auto;
-      min-width:0;padding:7px 11px;border-width:2px;border-radius:14px;max-width:52vw}
-    /* Oben links: Meter groß, darunter Lieferungen und Brokkoli lesbar groß.
-       Die Ranglistenzeile ist auf dem Handy zu klein zum Lesen — sie entfällt. */
-    /* Oben links nur Meter und Abstand zum Rekord (Paul) */
-    #cTL .hudline.big{font-size:clamp(28px,8.5vw,40px)}
-    #tlchips{display:none}
-    #rekordZeile{display:block}
-    #rangleiste{display:none}
-    #namezeile{display:none}
-    /* Tempo unten links über dem Joystick (Paul) */
-    #cBL{right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(214px + env(safe-area-inset-bottom));
-      transform:none;padding:7px 12px;border-radius:14px;
-      background:linear-gradient(165deg, rgba(22,33,20,.72), rgba(22,33,20,.42));
-      border:2px solid rgba(194,230,126,.55);box-shadow:0 0 0 2px rgba(11,16,10,.55), 0 6px 18px rgba(0,0,0,.35)}
-    #tacho{width:auto;height:auto;position:static}
-    #tacho svg{display:none}
-    #speedbig{position:static;transform:none;text-align:left;
-      font-size:clamp(28px,8.5vw,40px);text-shadow:0 2px 12px rgba(0,0,0,.8)}
-    #speedbig small{display:inline;font-size:.34em;margin-left:.3em}
-    /* Oben rechts: ein Brokkoli mit der Zahl der Leben statt drei Brokkolis */
-    #cTR{top:calc(8px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
-      padding:6px 12px;border-width:2px;border-radius:14px}
-    #lives{margin-top:0;gap:6px;align-items:center}
-    #lives img, #lives .lifeIcon{width:auto;height:28px}
-    #lives .lifeIcon:not(:first-child){display:none}
-    #lives .lebenZahl{display:inline}
-    #faehig{display:none}
-    /* Turbo: quer liegender Balken direkt über dem Sprungknopf */
-    #cBR{top:auto;bottom:calc(32px + 112px + env(safe-area-inset-bottom));
-      right:max(18px,env(safe-area-inset-right));width:112px;justify-content:center;gap:0}
-    #turboSaeule{width:112px;gap:4px;flex-direction:column-reverse}
-    #turbowrap{width:112px;height:13px;align-items:stretch;justify-content:flex-start}
-    #turbobar{height:100%;width:0%;transition:width .15s linear}
-    #turbolabel{font-size:9px;letter-spacing:.2em}
-    #hudlogo{display:none}
-    #tutBox{bottom:auto;top:calc(150px + env(safe-area-inset-top));max-width:88vw;   /* unten liegt der Daumen-Stick */
-      padding:10px 14px}
-    #tutTitel{font-size:clamp(19px,6vw,26px)}
-    #tutText{font-size:12px}
-    /* Meldungen höher, damit sie nicht unter den Daumen liegen */
-    #toast{top:38%}
-  }
-  /* Handy quer: über dem Joystick ist kein Platz — das Tempo steht rechts daneben */
-  @media (pointer:coarse) and (max-height:500px){
-    #cBL{bottom:calc(64px + env(safe-area-inset-bottom));left:calc(max(18px,env(safe-area-inset-left)) + 140px)}
-    #stickBasis{bottom:calc(40px + env(safe-area-inset-bottom))}
-  }
-
-  /* ---- Handy-HUD v3 (Paul, 19.11.2026) ----
-     Oben mittig die Meter ohne Kasten, oben links ein kleiner Rundtacho, oben rechts
-     Leben + Turbo in einem Kasten. Unten Stick und Sprung spiegelgleich: gleiche
-     Größe, gleicher Abstand zum Rand und zum Boden. */
-  @media (pointer:coarse) and (max-width:820px), (pointer:coarse) and (max-height:500px){
-    #cTL{left:50%;right:auto;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));
-      background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0;max-width:none;
-      text-align:center;display:flex;flex-direction:column;align-items:center}
-    #cTL .hudline.big{justify-content:center;font-size:clamp(38px,11vw,54px);padding:0;
-      text-shadow:0 2px 0 rgba(11,16,10,.55), 0 3px 16px rgba(0,0,0,.65)}
-    #rekordZeile{margin-top:0;font-size:9.5px;letter-spacing:.05em;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-    /* kleiner Rundtacho oben links */
-    #cBL{top:calc(8px + env(safe-area-inset-top));bottom:auto;left:max(8px,env(safe-area-inset-left));
-      padding:0;background:none;border:0;box-shadow:none}
-    #tacho{position:relative;width:82px;height:82px;border-radius:50%;
-      background:radial-gradient(circle, rgba(22,33,20,.78) 0 58%, rgba(22,33,20,.5) 70%, rgba(22,33,20,0) 72%)}
-    #tacho svg{display:block}
-    .tachoBahn{stroke-width:13}
-    .tachoWert{stroke-width:12}
-    #speedbig{position:absolute;left:0;right:0;top:50%;transform:translateY(-46%);text-align:center;
-      font-size:25px;text-shadow:0 2px 8px rgba(0,0,0,.7)}
-    #speedbig small{display:block;font-size:8px;margin:2px 0 0;letter-spacing:.14em}
-    /* oben rechts: Brokkoli-Leben, darunter der Turbo */
-
-    #lives{justify-content:flex-end}
-    #cTR #turboSaeule{width:100%;gap:3px;flex-direction:column}
-    #cTR #turbowrap{width:100%;height:9px;border-width:1.5px;box-shadow:none}
-    #cTR #turbolabel{font-size:8px;letter-spacing:.18em;text-align:right;white-space:nowrap;opacity:.8}
-    #cBR{display:none}
-    /* Stick und Sprung: beide 116 px, 20 px vom Rand, gleiche Höhe */
-    #stickBasis{width:116px;height:116px;left:calc(max(20px,env(safe-area-inset-left)) + 58px);
-      bottom:calc(46px + env(safe-area-inset-bottom))}
-    #tasten{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(46px + env(safe-area-inset-bottom))}
-    /* Hinweise über den Daumen, nicht darunter */
-    #hint{bottom:calc(190px + env(safe-area-inset-bottom));font-size:13px;text-shadow:0 1px 8px rgba(0,0,0,.85)}
-    #tutBox{top:calc(104px + env(safe-area-inset-top))}
-  }
-  /* Stick und Sprung im Stil des Tachos (Paul): dunkle Scheibe, dunkle Bahn, Lime-Ring
-     mit Schein, helle Schrift. Gilt auf jedem Touch-Gerät (auch Tablet). */
-  #stickBasis, #touchui #jumpBtn{
-    background:radial-gradient(circle, rgba(22,33,20,.78) 0 60%, rgba(22,33,20,.55) 72%);
-    border:9px solid rgba(11,16,10,.55);box-shadow:0 6px 18px rgba(0,0,0,.35);backdrop-filter:blur(3px)}
-  #stickBasis::before, #touchui #jumpBtn::before{content:'';position:absolute;inset:-6px;border-radius:50%;
-    border:3.5px solid var(--lime);filter:drop-shadow(0 0 5px rgba(194,230,126,.6));opacity:.8;pointer-events:none}
-  #stickBasis{opacity:.82}
-  #stick.aktiv #stickBasis{opacity:1}
-  #stick.aktiv #stickBasis::before{opacity:1}
-  #stickKnopf{width:48px;height:48px;background:radial-gradient(circle at 50% 38%, #2f4a2a, #142016);
-    border:4px solid var(--lime);box-shadow:0 0 14px rgba(194,230,126,.55), 0 3px 8px rgba(0,0,0,.45)}
-  #stickPfeile{color:rgba(253,248,234,.72)}
-  #stickPfeile span{font-size:9px;letter-spacing:.16em}
-  #touchui #jumpBtn{position:relative;width:116px;height:116px;padding:0;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;color:#fdf8ea;
-    transition:transform .08s ease-out}
-  #touchui #jumpBtn .sprungKern{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-  #touchui #jumpBtn svg{width:34px;height:34px;fill:none;stroke:var(--lime);stroke-width:3;
-    stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(194,230,126,.6))}
-  #touchui #jumpBtn .sprungText{font-family:var(--klein);font-weight:700;font-size:9px;letter-spacing:.16em;opacity:.75}
-  #touchui #jumpBtn:active{transform:scale(.93);filter:none;color:#fdf8ea;
-    background:radial-gradient(circle, rgba(60,90,40,.85) 0 60%, rgba(22,33,20,.6) 72%)}
-  #touchui #jumpBtn:active::before{opacity:1;filter:drop-shadow(0 0 12px rgba(194,230,126,.95))}
-  #turboRund{display:none}
-  #turboRundWert.voll{animation:turbopulse .7s infinite alternate}
-  @media (pointer:coarse) and (max-width:820px), (pointer:coarse) and (max-height:500px){
-    /* Turbo-Ring oben rechts, Gegenstück zum Tacho; Leben in der Mitte */
-    #cTR{width:82px;height:82px;min-width:0;padding:0;border:0;border-radius:50%;box-shadow:none;
-      backdrop-filter:none;display:block;
-      background:radial-gradient(circle, rgba(22,33,20,.78) 0 58%, rgba(22,33,20,.5) 70%, rgba(22,33,20,0) 72%)}
-    #turboRund{display:block;position:absolute;inset:0}
-    #turboRund svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-    #turboRund .tachoBahn{stroke-width:13}
-    #turboRund .tachoWert{stroke-width:12}
-    #turboRundLabel{position:absolute;left:0;right:0;bottom:15px;text-align:center;font-family:var(--klein);
-      font-weight:600;font-size:8px;letter-spacing:.14em;color:#fdf8ea;opacity:.7}
-    #cTR #lives{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);margin:0;gap:3px;z-index:1}
-    #cTR #lives .lifeIcon{height:22px}
-    #cTR #lives .lebenZahl{font-size:22px}
-    /* Meldungen oben unter der Kopfzeile, kleiner — nicht mehr mitten im Bild */
-    #toast{top:calc(96px + env(safe-area-inset-top));bottom:auto}
-    #toast .pill{font-size:19px;padding:.26em .85em;
-      box-shadow:0 0 20px rgba(194,230,126,.45), 0 4px 14px rgba(0,0,0,.35)}
-    #toast .sub{margin-top:4px;font-size:9.5px;letter-spacing:.16em;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-    #hint{top:calc(152px + env(safe-area-inset-top));bottom:auto;font-size:11px}
-  }
-  @media (pointer:coarse) and (max-height:500px){
-    #stickBasis{bottom:calc(30px + env(safe-area-inset-bottom))}
-    #tasten{bottom:calc(30px + env(safe-area-inset-bottom))}
-    #hint{top:calc(118px + env(safe-area-inset-top));bottom:auto}
-    #toast{top:calc(72px + env(safe-area-inset-top))}
-    #tutBox{top:calc(70px + env(safe-area-inset-top))}
-  }
   /* Flaches Fenster (Handy quer, kleines Vorschaufenster): alles enger ziehen,
      damit Eingabefeld und Startknopf im Bild bleiben. */
   @media (max-height:560px){
@@ -1032,11 +650,11 @@
   #board .wordmark{width:min(200px,40vw)}
 
   /* ---- Ergebniskarte, Bestenliste, Pause im Vintage-Stil der Startkarte (01.11.2026) ---- */
-  #over, #board, #pauseBox{--papier:#f2ead3;--papier2:#fbf6e6;--tinte:#1f2e1c;--tinte2:rgba(31,46,28,.62);
+  #over, #board{--papier:#f2ead3;--papier2:#fbf6e6;--tinte:#1f2e1c;--tinte2:rgba(31,46,28,.62);
     --gruen:#3e6b36;--marker:linear-gradient(transparent 10%, rgba(194,230,126,.78) 10%, rgba(194,230,126,.78) 90%, transparent 90%);
     --kornbild:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .16 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23k)'/%3E%3C/svg%3E")}
   #over::before{background:linear-gradient(rgba(10,26,22,.42), rgba(8,20,16,.70))}
-  #overCard, #boardinner, #pauseBox .pauseKarte{
+  #overCard, #boardinner{
     background:var(--kornbild), linear-gradient(170deg,#f6efda,#ece2c6);
     color:var(--tinte);border:2px solid var(--tinte);border-radius:8px;backdrop-filter:none;
     box-shadow:inset 0 0 0 4px var(--papier), inset 0 0 0 5px rgba(31,46,28,.45),
@@ -1097,9 +715,6 @@
   .brow.ich{color:var(--tinte);text-shadow:none;background:var(--marker)}
   .brow.ich .nm::before{color:var(--gruen)}
   .bhint{color:var(--tinte2);opacity:1}
-  /* Pause */
-  #pauseBox .pauseTitel{color:var(--tinte);-webkit-text-stroke:0;text-shadow:3px 3px 0 var(--lime)}
-  #pauseBox .pauseText{color:var(--tinte2);opacity:1}
 
   /* ---- Hintergrund = Hero-Verlauf der Startseite getkong.de (18.11.2026) ----
      Statt Straßenfoto mit dunklem Schleier: derselbe Verlauf wie im Hero von
@@ -1113,6 +728,273 @@
   #menu .legal{color:#1f2e1c;opacity:.55}
   #menu .legal a{color:#1f2e1c}
   #menu .legal a:hover{color:#3e6b36}
+  /* ================= Spiel-Oberfläche „Klingelschild" (28.12.2026) =================
+     Drei Orte, je eine Aufgabe:
+       oben Mitte   Klingelschild: Meter. Jede Meldung fährt als Zunge darunter heraus
+                    und wieder zurück — es gibt keinen zweiten Ort für Text.
+       Instrument   ein Doppelring: außen Tempo, innen Turbo.
+       oben rechts  Leben und Pause.
+     Form: die Schräge der GETKONG-Plakette. Lime heißt immer „jetzt" oder „gewonnen",
+     alles andere ist Creme auf dunkelgrünem Glas. Bewegung kommt aus Federn (JS). */
+  #hud, #touchui, #pauseBox, #crashfx, #startseq{
+    --glas:rgba(18,30,19,.68);--glas-dicht:rgba(18,30,19,.84);
+    --creme:#f7f3e6;--auf-lime:#17291b;
+    --kante:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.05);
+    --luft:0 10px 28px rgba(6,14,8,.30);
+    --rand:20px;
+    --l:max(var(--rand),env(safe-area-inset-left));--r:max(var(--rand),env(safe-area-inset-right));
+    --o:calc(var(--rand) + env(safe-area-inset-top));--u:calc(var(--rand) + env(safe-area-inset-bottom));
+    color:var(--creme);font-family:var(--font);font-variant-numeric:tabular-nums}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  .glas{background:var(--glas);box-shadow:var(--kante),var(--luft);
+    -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}
+  /* Auf Touch-Geräten kein Weichzeichner: er kostet dort jedes Bild Grafikzeit */
+  html.touch .glas{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(18,30,19,.76)}
+
+  /* ---- Klingelschild ---- */
+  #klingel{position:absolute;top:var(--o);left:50%;transform:translateX(-50%);z-index:3;
+    display:flex;flex-direction:column;align-items:center}
+  #klPlatte{position:relative;z-index:2;padding:8px 30px 11px;border-radius:16px 11px 16px 11px;
+    min-width:230px;text-align:center;transform:skewX(-8deg);will-change:transform}
+  .gerade{transform:skewX(8deg)}
+  #klMeter{font-weight:900;font-style:italic;font-size:clamp(42px,4.4vw,58px);line-height:1;letter-spacing:-.025em}
+  #klMeter small{font-family:var(--klein);font-style:normal;font-weight:600;font-size:.36em;letter-spacing:0;
+    margin-left:.28em;opacity:.72}
+  #klZeile{position:relative;font-family:var(--klein);font-weight:600;font-size:14px;line-height:1.3;
+    letter-spacing:.005em;margin-top:4px;min-height:1.3em;white-space:nowrap;opacity:.86}
+  #klZeile.plus{color:var(--lime);font-weight:700;opacity:1}
+  #klZunge{position:relative;z-index:1;margin-top:8px;border-radius:14px 9px 14px 9px;visibility:hidden;
+    max-width:min(620px,94vw);transform-origin:50% 0;will-change:transform,opacity;overflow:hidden}
+  #klZunge > .gerade{display:flex;align-items:center;gap:14px;padding:11px 26px 12px 22px}
+  #klZunge svg{flex:none;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.1;
+    stroke-linecap:round;stroke-linejoin:round;color:var(--lime)}
+  #klTitel{display:block;font-weight:800;font-style:italic;font-size:clamp(22px,2.1vw,30px);line-height:1.08;
+    letter-spacing:-.012em;white-space:nowrap}
+  #klSub{display:block;font-family:var(--klein);font-weight:500;font-size:15px;line-height:1.3;margin-top:2px;
+    white-space:nowrap;opacity:.86}
+  #klSub:empty{display:none}
+  /* Dreierserie: drei Klingelknöpfe, der dritte lädt die Kanone */
+  #klSerie{display:none;gap:6px;margin-left:6px}
+  #klZunge.serie #klSerie{display:flex}
+  #klSerie i{width:11px;height:11px;border-radius:50%;background:rgba(23,41,27,.24)}
+  #klSerie i.an{background:var(--auf-lime)}
+  #klBalken{display:none;height:4px;background:rgba(247,243,230,.18)}
+  #klBalken i{display:block;height:100%;background:var(--lime);transform-origin:0 50%;transform:scaleX(0)}
+  #klZunge.balken #klBalken{display:block}
+  /* Lime ist ein fester Stoff, kein Glas: Farbe auf die Fläche, nicht auf den Text */
+  #klZunge.lime{background:var(--lime);color:var(--auf-lime);
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 30px rgba(60,96,28,.38)}
+  #klZunge.lime svg{color:var(--auf-lime)}
+  #klZunge.lime #klSub{opacity:.82}
+  #klZunge.laeutet svg{animation:laeuten .7s cubic-bezier(.3,.6,.3,1)}
+  @keyframes laeuten{0%,100%{transform:rotate(0)}16%{transform:rotate(17deg)}36%{transform:rotate(-13deg)}
+    56%{transform:rotate(8deg)}76%{transform:rotate(-4deg)}}
+
+  /* ---- Instrument: außen Tempo, innen Turbo ---- */
+  #instrument{position:absolute;left:var(--l);bottom:var(--u);width:clamp(140px,13.5vw,184px);aspect-ratio:1;
+    border-radius:50%;transition:background-color .35s}
+  #instrument svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  #instrument path{fill:none;stroke-linecap:round}
+  .bahn{stroke:rgba(247,243,230,.15);stroke-width:8}
+  #tempoWert{stroke:var(--creme);stroke-width:8;stroke-dasharray:0 200}
+  #turboWert{stroke:var(--lime);stroke-width:8;stroke-dasharray:0 200}
+  .marke{stroke:var(--creme);stroke-width:2;opacity:.6}
+  #blitz{fill:var(--lime)!important;stroke:none!important;opacity:.55;transition:opacity .3s}
+  #tempo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-weight:900;font-style:italic;font-size:clamp(42px,4.2vw,56px);line-height:.95;letter-spacing:-.03em;padding-right:.06em}
+  #tempo small{font-family:var(--klein);font-style:normal;font-weight:600;font-size:13px;letter-spacing:.01em;opacity:.72;margin-top:3px}
+  #instrument.turbo{background-color:rgba(56,88,34,.82)}
+  #instrument.turbo #tempo span{color:var(--lime)}
+  #instrument.turbo #blitz{opacity:1}
+
+  /* ---- Leben und Pause ---- */
+  #oben{position:absolute;top:var(--o);right:var(--r);display:flex;align-items:center;gap:10px}
+  #lives{display:flex;align-items:center;gap:9px;height:52px;padding:0 16px;border-radius:14px 10px 14px 10px;transform:skewX(-8deg)}
+  #lives > *{transform:skewX(8deg)}
+  .lifeIcon{display:block;object-fit:contain;transition:opacity .35s,filter .35s,transform .45s cubic-bezier(.3,1.5,.5,1)}
+  .lifeIcon.weg{opacity:.28;filter:grayscale(1) brightness(1.5)}
+  #lives .lifeIcon{height:30px;width:auto}
+  #lives .lifeIcon.weg{transform:skewX(8deg) scale(.8)}
+  .lebenZahl{display:none;font-weight:900;font-style:italic;font-size:24px;line-height:1}
+  #pauseBtn{pointer-events:auto;cursor:pointer;touch-action:manipulation;width:52px;height:52px;border:0;border-radius:50%;
+    color:var(--creme);display:grid;place-items:center;position:relative;transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+  #pauseBtn::after{content:'';position:absolute;inset:-8px}
+  #pauseBtn:active{transform:scale(.9);transition-duration:.06s}
+  #pauseBtn svg{width:20px;height:20px;fill:currentColor}
+  #hudlogo{position:absolute;top:var(--o);left:var(--l);width:clamp(104px,10vw,136px)}
+
+  /* Aufbau zur Startfreigabe: jedes Teil kommt von der Kante, an der es wohnt */
+  #klPlatte,#instrument,#oben,#hudlogo,#touchui{transition:opacity .4s}
+  #hud.wartet #klingel,#hud.wartet #instrument,#hud.wartet #oben,#hud.wartet #hudlogo,#touchui.wartet{opacity:0}
+  #klingel,#instrument,#oben,#hudlogo{transition:opacity .35s,translate .55s cubic-bezier(.2,.9,.25,1),background-color .35s}
+  #touchui{transition:opacity .35s,translate .55s cubic-bezier(.2,.9,.25,1)}
+  #hud.wartet #klingel,#hud.wartet #oben,#hud.wartet #hudlogo{translate:0 -70px}
+  #hud.wartet #instrument,#touchui.wartet{translate:0 70px}
+
+  /* ---- Vorführung: dieselbe Zunge, nur größer ---- */
+  #tutBox{position:absolute;z-index:2;left:50%;top:calc(var(--o) + 108px);
+    transform:translateX(-50%) skewX(-8deg);width:max-content;max-width:min(560px,92vw);
+    border-radius:18px 12px 18px 12px;padding:16px 30px 15px;text-align:center;transition:background-color .3s,color .3s}
+  #tutTitel{font-weight:900;font-style:italic;font-size:clamp(26px,2.8vw,38px);line-height:1.05;letter-spacing:-.02em}
+  #tutText{font-family:var(--klein);font-weight:500;font-size:16px;line-height:1.4;margin-top:4px;opacity:.9}
+  #tutText:empty,#tutTasten:empty,#tutFortschritt:empty{display:none}
+  #tutTasten{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  .hudtaste{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:36px;padding:0 12px;
+    border-radius:9px;background:var(--creme);color:var(--auf-lime);font-family:var(--klein);font-weight:700;font-size:15px;
+    box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  #tutFortschritt{display:flex;gap:6px;justify-content:center;margin-top:13px}
+  #tutFortschritt i{width:7px;height:7px;border-radius:99px;background:currentColor;opacity:.3;transition:width .3s,opacity .3s}
+  #tutFortschritt i.an{width:20px;opacity:1}
+  #tutWeiter{pointer-events:auto;cursor:pointer;border:0;background:none;color:inherit;font-family:var(--klein);font-weight:600;
+    font-size:14px;margin:8px -10px -6px;padding:9px 14px;opacity:.76;touch-action:manipulation}
+  #tutWeiter:hover{opacity:1}
+  #tutWeiter:active{opacity:.45}
+  #tutWeiterTaste{border:1.5px solid currentColor;border-radius:6px;padding:2px 7px;margin-right:7px;font-size:12px}
+  html.touch #tutWeiterTaste{display:none}
+  #tutBox.gut{background:var(--lime);color:var(--auf-lime);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+  /* ---- Startfreigabe und Crash: Welt bleibt sichtbar, nur gedimmt ---- */
+  #startseq,#crashfx{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:20px;text-align:center;opacity:0;transition:opacity .25s;
+    background:radial-gradient(ellipse 90% 60% at 50% 46%, rgba(10,22,13,.72), rgba(10,22,13,.42))}
+  #startseq.an,#crashfx.an{opacity:1}
+  #startseq > *,#crashfx > *{scale:.92;transition:scale .5s cubic-bezier(.2,.9,.25,1)}
+  #startseq.an > *,#crashfx.an > *{scale:1}
+  /* Name und Leben gehen bei der „1“: beim „Los!“ blendet an dieser Stelle schon das HUD ein */
+  #seqOk,#seqLives{transition:scale .5s cubic-bezier(.2,.9,.25,1),opacity .3s}
+  #startseq.gleich #seqOk,#startseq.gleich #seqLives{opacity:0}
+  #seqOk .seqName{font-weight:800;font-style:italic;font-size:clamp(28px,4vw,44px);line-height:1.1;letter-spacing:-.02em}
+  #seqOk .seqMsg,#crashfx .crashSub{font-family:var(--klein);font-weight:500;font-size:clamp(16px,1.6vw,20px);line-height:1.4;margin-top:6px;opacity:.92;white-space:pre-line}
+  #seqLives,#crashLives{display:flex;gap:18px}
+  #seqLives .lifeIcon,#crashLives .lifeIcon{width:62px;height:68px}
+  #crashLives .lifeIcon.weg{transform:translateY(10px) rotate(16deg) scale(.74)}
+  #seqCount{font-weight:900;font-style:italic;font-size:clamp(110px,22vw,200px);line-height:1;letter-spacing:-.05em;min-height:1em}
+  #seqCount.los{color:var(--lime)}
+  #seqCount.tick{animation:zaehler .5s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes zaehler{from{transform:scale(1.35);opacity:0;filter:blur(8px)}to{transform:none;opacity:1;filter:none}}
+  #crashfx .crashTitle{font-weight:900;font-style:italic;font-size:clamp(58px,10vw,112px);line-height:1;letter-spacing:-.035em}
+
+  /* ---- Pause ---- */
+  #pauseBox{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;touch-action:none}
+  #pauseGrund{position:absolute;inset:0;background:rgba(8,18,11,.58);will-change:opacity}
+  #pauseSheet{position:relative;width:min(400px,calc(100vw - 32px));max-height:94svh;overflow:auto;border-radius:26px;padding:26px 24px 22px;
+    background:rgba(20,33,21,.98);box-shadow:var(--kante),0 30px 70px rgba(4,10,6,.5);will-change:transform,opacity}
+  #pauseGriff{display:none}
+  #pauseSheet h2{font-weight:900;font-style:italic;font-size:38px;line-height:1;letter-spacing:-.025em;margin:0 0 16px}
+  .pzListe{border-radius:14px;background:rgba(247,243,230,.08);margin-bottom:12px}
+  .pzListe > *{display:flex;align-items:center;justify-content:space-between;min-height:46px;margin:0 16px;
+    font-family:var(--klein);font-size:16px;font-weight:500}
+  .pzListe > * + *{box-shadow:0 -1px 0 rgba(247,243,230,.12)}
+  .pzListe b{font-weight:700}
+  .pzListe label{cursor:pointer}
+  #pzTon{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:99px;background:rgba(247,243,230,.24);
+    position:relative;cursor:pointer;transition:background-color .2s;flex:none}
+  #pzTon::after{content:'';position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--creme);
+    box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .32s cubic-bezier(.25,1.25,.4,1),width .15s}
+  #pzTon:checked{background:#7fae3d}
+  #pzTon:checked::after{transform:translateX(20px)}
+  #pzTon:active::after{width:30px}
+  #pzTon:checked:active::after{transform:translateX(16px)}
+  .pzKnopf{display:block;width:100%;min-height:54px;border:0;border-radius:15px;cursor:pointer;touch-action:manipulation;
+    font-family:var(--klein);font-weight:700;font-size:17px;transition:transform .28s cubic-bezier(.2,.9,.3,1),background-color .2s}
+  .pzKnopf:active{transform:scale(.97);transition-duration:.06s}
+  #pzWeiter{background:var(--lime);color:var(--auf-lime);margin-top:18px}
+  #pzEnde{background:none;color:var(--creme);font-weight:600;font-size:16px;min-height:48px;margin-top:4px}
+  #pzEnde.sicher{background:#f3a48f;color:#3a120a;font-weight:700}
+  #pauseBox :focus-visible,#hud :focus-visible{outline:3px solid var(--creme);outline-offset:3px}
+
+  /* ---- Daumensteuerung ---- */
+  #touchui{position:fixed;inset:0;display:none;z-index:6;pointer-events:none}
+  /* Die ganze linke untere Fläche nimmt den Daumen an; gerechnet wird ab dem Aufsetzpunkt */
+  #stick{pointer-events:auto;touch-action:none;position:absolute;left:0;bottom:0;width:58vw;height:62vh}
+  #stickBasis,#jumpBtn{width:124px;height:124px;border-radius:50%}
+  #stickBasis{position:absolute;left:var(--l);bottom:calc(var(--u) + 22px);display:grid;place-items:center}
+  #stickBasis > *{grid-area:1/1}
+  #stickBogen{width:100%;height:100%;overflow:visible;opacity:0}
+  #stickBogen circle{fill:none;stroke:var(--lime);stroke-width:5;stroke-linecap:round;stroke-dasharray:24 76}
+  #stickPfeile{width:100%;height:100%;fill:none;stroke:var(--creme);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
+  #stickKnopf{width:58px;height:58px;border-radius:50%;will-change:transform;
+    background:radial-gradient(circle at 50% 28%, #fffdf3, #e6e0cb 78%);
+    box-shadow:inset 0 -2px 3px rgba(60,66,40,.22),0 5px 14px rgba(0,0,0,.42)}
+  .stickWort{position:absolute;left:0;right:0;text-align:center;font-family:var(--klein);font-weight:600;font-size:13px;
+    text-shadow:0 1px 6px rgba(0,0,0,.75);transition:opacity .4s;pointer-events:none}
+  .stickWort.gas{bottom:calc(100% + 6px)} .stickWort.brems{top:calc(100% + 5px)}
+  #stick.gelernt .stickWort{opacity:0}
+  #jumpBtn{pointer-events:auto;touch-action:none;position:absolute;right:var(--r);bottom:calc(var(--u) + 22px);
+    border:0;padding:0;color:var(--creme);display:grid;place-items:center;transition:background-color .18s,color .18s;will-change:transform}
+  #jumpBtn > span{grid-area:1/1;display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-family:var(--klein);font-weight:700;font-size:14px;opacity:0;scale:.7;transition:opacity .16s,scale .3s cubic-bezier(.25,1.3,.4,1)}
+  #jumpBtn svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  #jumpBtn[data-lage=sprung] .sprung,#jumpBtn[data-lage=zu] .sprung,#jumpBtn[data-lage=drehung] .drehung,
+  #jumpBtn[data-lage=liefern] .liefern{opacity:1;scale:1}
+  #jumpBtn[data-lage=zu] .sprung{opacity:.35}
+  #jumpBtn[data-lage=sprung] svg{color:var(--lime)}
+  html.touch #jumpBtn[data-lage=liefern]{background:var(--lime);color:var(--auf-lime);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 7px rgba(194,230,126,.28),0 10px 28px rgba(6,14,8,.3)}
+
+  /* ---- Touch-Geräte: das Instrument wandert nach oben, unten wohnen die Daumen ---- */
+  html.touch #hud,html.touch #touchui{--rand:12px}
+  html.touch #touchui{--rand:20px}
+  html.touch #instrument{bottom:auto;top:var(--o);width:84px}
+  html.touch #instrument path{stroke-width:9}
+  html.touch #instrument .marke{stroke-width:2.4}
+  html.touch #tempo{font-size:27px}
+  html.touch #tempo small{font-size:11px;margin-top:1px}
+  html.touch #hudlogo{display:none}
+  html.touch #klPlatte{min-width:0;width:160px;padding:7px 6px 8px;border-radius:14px 9px 14px 9px}
+  html.touch #klMeter{font-size:34px}
+  html.touch #klZeile{font-size:12px;margin-top:2px}
+  html.touch #klZunge{margin-top:22px}
+  html.touch #klZunge > .gerade{gap:11px;padding:9px 20px 10px 16px}
+  html.touch #klZunge svg{width:26px;height:26px}
+  html.touch #klTitel{font-size:21px}
+  html.touch #klSub{font-size:13.5px}
+  html.touch #oben{flex-direction:column-reverse;align-items:flex-end;gap:6px}
+  html.touch #lives{height:34px;padding:0 9px;gap:3px;border-radius:10px 7px 10px 7px}
+  html.touch #lives .lifeIcon{height:20px}
+  html.touch #lives .lifeIcon:not(:first-child){display:none}
+  html.touch #lives .lifeIcon.weg{opacity:1;filter:none}
+  html.touch #lives .lebenZahl{display:block;font-size:19px}
+  html.touch #pauseBtn{width:44px;height:44px}
+  html.touch #pauseBtn svg{width:17px;height:17px}
+  html.touch #tutBox{top:calc(var(--o) + 98px);padding:12px 22px 11px}
+  html.touch #tutTitel{font-size:25px}
+  html.touch #tutText{font-size:14.5px;margin-top:2px}
+  html.touch #tutFortschritt{margin-top:10px}
+  @media (max-width:345px){ html.touch #instrument{width:72px} html.touch #tempo{font-size:23px} html.touch #klPlatte{width:150px} }
+  /* Handy hochkant: Blatt vom unteren Rand, dort wo der Daumen ist; nach unten wischen fährt weiter */
+  @media (max-width:560px){
+    #pauseBox{align-items:flex-end}
+    #pauseSheet{width:100%;border-radius:28px 28px 0 0;padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
+    #pauseSheet::after{content:'';position:absolute;left:0;right:0;top:100%;height:60px;background:rgb(20,33,21)}
+    #pauseGriff{display:block;width:40px;height:5px;border-radius:9px;background:rgba(247,243,230,.34);margin:0 auto 18px}
+  }
+  /* Handy quer */
+  @media (max-height:500px){
+    html.touch #touchui{--rand:16px}
+    html.touch #stickBasis,html.touch #jumpBtn{bottom:calc(var(--u) + 14px);width:112px;height:112px}
+    html.touch #klZunge{margin-top:8px}
+    html.touch #tutBox{top:calc(var(--o) + 74px)}
+    .stickWort{display:none}
+    #startseq,#crashfx{gap:8px}
+    #seqCount{font-size:84px}
+    #pauseSheet{width:min(560px,92vw);padding:16px 20px 12px}
+    #pauseSheet h2{font-size:28px;margin-bottom:10px}
+    #pauseSheet .pzListe > *{min-height:38px}
+    #pzWeiter{margin-top:10px;min-height:46px}
+    #pzEnde{min-height:42px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #klZunge.laeutet svg,#seqCount.tick{animation:none}
+    #hud.wartet *,#touchui.wartet{translate:none}
+    .lifeIcon,#jumpBtn > span,.pzKnopf,#pauseBtn,#startseq > *,#crashfx > *{transition:opacity .2s}
+  }
+  @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+    #hud,#touchui,#pauseBox{--glas:#16261a}
+    .glas,html.touch .glas{background:#16261a;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1.5px var(--creme)}
+    #pauseSheet{background:#16261a}
+  }
 </style>
 </head>
 <body>
@@ -1122,93 +1004,80 @@
   <div id="ladeText">Brokkoli wird verladen…</div>
 </div>
 
-<div id="hud">
-  <img id="hudlogo" alt="">
-  <div id="tutBox" hidden>
-    <div id="tutFortschritt"></div>
+<div id="hud" class="wartet">
+  <img id="hudlogo" alt="GETKONG">
+  <div id="klingel">
+    <div id="klPlatte" class="glas"><div class="gerade">
+      <div id="klMeter"><span id="score">0</span><small>m</small></div>
+      <div id="klZeile"></div>
+    </div></div>
+    <div id="klZunge" class="glas" role="status">
+      <div class="gerade">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="klIcon" d=""/></svg>
+        <div><b id="klTitel"></b><span id="klSub"></span></div>
+        <span id="klSerie" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+      <div id="klBalken"><i></i></div>
+    </div>
+  </div>
+  <div id="tutBox" class="glas" hidden><div class="gerade">
     <div id="tutTitel"></div>
-    <div id="tutTasten"></div>
     <div id="tutText"></div>
-    <!-- Wer es schon kann, klickt sich durch — am Pad mit A, sonst Enter. -->
-    <div id="tutWeiter"><span class="keycap" id="tutWeiterTaste">A</span><span>weiter</span></div>
+    <div id="tutTasten"></div>
+    <div id="tutFortschritt" aria-hidden="true"></div>
+    <button type="button" id="tutWeiter"><span id="tutWeiterTaste">Enter</span><span id="tutWeiterText">Überspringen</span></button>
+  </div></div>
+  <div id="instrument" class="glas" role="img" aria-label="Tempo und Turbo">
+    <!-- 270°-Bögen, Mitte 60/60; der Strich außen markiert 95 km/h (Spitze ohne Turbo) -->
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <path class="bahn" d="M22.5 97.5A53 53 0 1 1 97.5 97.5"/>
+      <path class="bahn" d="M30.3 89.7A42 42 0 1 1 89.7 89.7"/>
+      <path id="tempoWert" pathLength="100" d="M22.5 97.5A53 53 0 1 1 97.5 97.5"/>
+      <path id="turboWert" pathLength="100" d="M30.3 89.7A42 42 0 1 1 89.7 89.7"/>
+      <path class="marke" d="M95.6 24.8L100 20.5"/>
+      <path id="blitz" d="M62.4 91 53 104.2h6.2L57.6 113 67 99.8h-6.2z"/>
+    </svg>
+    <div id="tempo"><span id="tempoZahl">0</span><small>km/h</small></div>
   </div>
-  <div class="corner" id="cTL">
-    <div class="hudline" id="namezeile">
-      <svg class="hicon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-      <span id="hudname">—</span>
-    </div>
-    <div class="hudline big"><span id="score">0</span><small>m</small></div>
-    <div id="rekordZeile"></div>
-    <!-- Der Multiplikator-Chip ist raus. Lieferungen und Brokkoli sind jetzt
-         schlicht Meter; gezeigt werden nur noch die beiden Zähler. -->
-    <div id="tlchips">
-      <span class="chip" title="Lieferungen">
-        <svg class="brocIcon" viewBox="0 0 24 24"><path d="M4 7h11v8H4z"/><path d="M15 10h4l2 3v2h-6z"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/></svg>
-        <span id="hudDel">0</span></span>
-      <span class="chip" title="Brokkoli">
-        <svg class="brocIcon" viewBox="0 0 24 24"><path d="M12 3a3.2 3.2 0 0 1 3 2.1 3 3 0 0 1 2.3 4.6A3.1 3.1 0 0 1 15.4 14H8.6a3.1 3.1 0 0 1-1.9-4.3A3 3 0 0 1 9 5.1 3.2 3.2 0 0 1 12 3z"/><path d="M10.6 14l.5 7h1.8l.5-7"/></svg>
-        <span id="hudBrok">0</span></span>
-    </div>
-    <div id="rangleiste">
-      <div id="next"><div id="nextlabel"></div><div id="nextwrap" hidden><div id="nextbar"></div></div></div>
-      <div id="bestPlatz"></div>
-    </div>
-    <span id="dist" hidden>0 m</span>
+  <div id="oben">
+    <div id="lives" class="glas"></div>
+    <button type="button" id="pauseBtn" class="glas" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="4.6" height="15" rx="1.6"/><rect x="11.9" y="2.5" width="4.6" height="15" rx="1.6"/></svg></button>
   </div>
-  <div class="corner" id="cTR">
-    <!-- Level und XP-Balken sind aus der Anzeige genommen: oben rechts stehen
-         nur noch die Leben. Die Elemente bleiben verborgen im Baum, weil der
-         Spielcode sie weiter beschreibt. -->
-    <div id="lvl" hidden><span class="pill">LVL 1</span></div>
-    <div id="xpwrap" hidden><div id="xpbar"></div></div>
-    <div id="lives"></div>
-    <!-- Handy: Turbo als Ring wie der Tacho, die Leben stehen in der Mitte -->
-    <div id="turboRund"><svg viewBox="-9 -9 138 138">
-        <path class="tachoBahn" d="M18 96a56 56 0 1 1 84 0"/>
-        <path class="tachoWert" id="turboRundWert" d="M18 96a56 56 0 1 1 84 0"/>
-      </svg><div id="turboRundLabel">TURBO</div></div>
-  </div>
-  <div id="cBL">
-    <div id="tacho">
-      <svg viewBox="-9 -9 138 138">
-        <path class="tachoBahn" d="M18 96a56 56 0 1 1 84 0"/>
-        <path class="tachoWert" id="tachoWert" d="M18 96a56 56 0 1 1 84 0"/>
-      </svg>
-      <div id="speedbig">0<small>km/h</small></div>
+</div>
+
+<div id="pauseBox" hidden>
+  <div id="pauseGrund"></div>
+  <div id="pauseSheet" role="dialog" aria-modal="true" aria-labelledby="pauseTitel">
+    <div id="pauseGriff"></div>
+    <h2 id="pauseTitel">Pause</h2>
+    <div class="pzListe">
+      <div><span id="pzVersuch">Versuch 1 von 3</span><b id="pzMeter">0 m</b></div>
+      <div><span>Lieferungen</span><b id="pzLief">0</b></div>
+      <div><span>Brokkoli</span><b id="pzBrok">0</b></div>
     </div>
-    <div id="speedwrap" hidden><div id="speedbar"></div></div>
+    <div class="pzListe"><label><span>Ton</span><input type="checkbox" role="switch" id="pzTon"></label></div>
+    <button type="button" class="pzKnopf" id="pzWeiter">Weiterfahren</button>
+    <button type="button" class="pzKnopf" id="pzEnde">Runde beenden</button>
   </div>
-  <div id="cBR">
-    <div id="faehig">
-      <div class="faehigkeit" id="ammoBox"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span id="ammo">0</span></div>
-      <div class="faehigkeit" id="streakBox"><span id="streak"><i></i><i></i><i></i></span></div>
-    </div>
-    <div id="turboSaeule">
-      <div id="turbowrap"><div id="turbobar"></div></div>
-      <div class="clabel" id="turbolabel">Turbo</div>
-    </div>
-  </div>
-  <div id="pauseBox" hidden>
-    <div class="pauseKarte">
-      <div class="pauseTitel">Pause</div>
-      <div class="pauseText">Esc oder Leertaste — weiter</div>
-    </div>
-  </div>
-  <div id="hint">Bordstein! <b>Springen</b> = Lieferung</div>
-  <div id="toast"><span class="pill">Ding&nbsp;Dong.</span><div class="sub">Level up · +100 m</div></div>
 </div>
 
 <div id="flash"></div>
-<div id="touchui">
-  <!-- Daumensteuerung: links der Stick, rechts der Sprung. Beide sitzen dort,
-       wo die Daumen beim Halten ohnehin liegen, und sind so groß, dass man sie
-       ohne Hinsehen trifft. -->
+<div id="touchui" class="wartet">
+  <!-- Links lenkt der Daumen, rechts handelt er. Der rechte Knopf sagt immer, was er
+       gleich tut: Sprung, in der Luft 360°, auf der Lieferzone Liefern. -->
   <div id="stick">
-    <div id="stickBasis"><div id="stickPfeile"><span style="top:-30px;left:50%;transform:translateX(-50%)">GAS</span><span style="bottom:-30px;left:50%;transform:translateX(-50%)">BREMS</span></div><div id="stickKnopf"></div></div>
+    <div id="stickBasis" class="glas">
+      <svg id="stickPfeile" viewBox="0 0 124 124" aria-hidden="true"><path d="M56 17l6-6 6 6M56 107l6 6 6-6M17 56l-6 6 6 6M107 56l6 6-6 6"/></svg>
+      <svg id="stickBogen" viewBox="0 0 124 124" aria-hidden="true"><circle cx="62" cy="62" r="59.5" pathLength="100" transform="rotate(-43.2 62 62)"/></svg>
+      <div id="stickKnopf"></div>
+      <span class="stickWort gas">Gas</span><span class="stickWort brems">Bremse</span>
+    </div>
   </div>
-  <div id="tasten">
-    <button id="jumpBtn" aria-label="Sprung"><span class="sprungKern"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6"/><path d="M6 19l6-6 6 6" opacity=".55"/></svg><span class="sprungText">SPRUNG</span></span></button>
-  </div>
+  <button type="button" id="jumpBtn" class="glas" data-lage="sprung" aria-label="Springen">
+    <span class="sprung"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg>Sprung</span>
+    <span class="drehung"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M17.4 2.6v4h-4"/></svg>360°</span>
+    <span class="liefern"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 2.2H4.4zM10 21.4h4"/></svg>Liefern</span>
+  </button>
 </div>
 
 <div class="overlay" id="menu">
@@ -1333,7 +1202,7 @@
 <div id="startseq" hidden>
   <div id="seqOk">
     <div class="seqName">—</div>
-    <div class="seqMsg">Angemeldet</div>
+    <div class="seqMsg">Drei Versuche, der beste zählt</div>
   </div>
   <div id="seqLives"></div>
   <div id="seqCount"></div>
@@ -1342,7 +1211,7 @@
 <div id="crashfx" hidden>
   <div class="crashTitle">Autsch.</div>
   <div id="crashLives"></div>
-  <div class="crashSub">Weiter geht's</div>
+  <div class="crashSub" id="crashText"></div>
 </div>
 
 <div class="overlay" id="over">
@@ -1395,6 +1264,25 @@
 <script src="vendor/UnrealBloomPass.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="vendor/meshopt_decoder.js"></script>
+<script>
+// Bricht eine Verbindung ab (WLAN, überlasteter Testserver), fehlt eine Bibliothek und das Spiel fiel
+// bisher still auf die Klötzchenstadt zurück. Fehlende Dateien hier zweimal nachladen, dann melden.
+window.LIBS = [['three.min.js', function(){ return window.THREE; }], ['CopyShader.js', function(){ return THREE.CopyShader; }],
+  ['LuminosityHighPassShader.js', function(){ return THREE.LuminosityHighPassShader; }], ['EffectComposer.js', function(){ return THREE.EffectComposer; }],
+  ['RenderPass.js', function(){ return THREE.RenderPass; }], ['ShaderPass.js', function(){ return THREE.ShaderPass; }],
+  ['UnrealBloomPass.js', function(){ return THREE.UnrealBloomPass; }], ['GLTFLoader.js', function(){ return THREE.GLTFLoader; }],
+  ['meshopt_decoder.js', function(){ return window.MeshoptDecoder; }]];
+window.libsFehlen = function(){ return window.LIBS.filter(function(l){ try{ return !l[1](); }catch(e){ return true; } }); };
+window.libsNachladen = function(n){ window.libsFehlen().forEach(function(l){ document.write('<script src="vendor/' + l[0] + '?n=' + n + '"><\/script>'); }); };
+libsNachladen(1);
+</script>
+<script>libsNachladen(2);</script>
+<script>
+if(libsFehlen().length) document.addEventListener('DOMContentLoaded', function(){
+  const b = document.createElement('div'); b.textContent = 'Spiel nicht vollständig geladen. Tippen zum Neuladen.';
+  b.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9999;background:#c0432f;color:#fdf8ea;font:600 15px system-ui;padding:12px 20px;border-radius:12px;cursor:pointer';
+  b.onclick = function(){ location.reload(); }; document.body.appendChild(b); });
+</script>
 <script>window.__bootErr = []; window.addEventListener("error", function(e){ window.__bootErr.push((e.message||"?") + " @" + (e.lineno||0)); });</script>
 <script id="carData">window.CAR1_GLB_B64 = null; window.CAR2_GLB_B64 = null; window.COIN_GLB_B64 = null;</script>
 <script id="riderData">window.RIDER_GLB_B64 = null;</script>
@@ -1482,6 +1370,8 @@ const REALISMUS = !/stil=toon/.test(location.search);
 // Oberflächen aus Fotos (Poly Haven, CC0). ?stil=gemalt zeigt den bisherigen Startseiten-Look.
 const REAL = REALISMUS && !/stil=gemalt/.test(location.search);
 // Richtung zur Sonne — muss zu blender/real_stoffe.py passen (38° neben der Straße, 48° hoch)
+// Sonnenstrahlen zwischen den Häusern (aus der Schattenkarte, siehe lichtDurchgang). Aus: ?strahlen=0
+const STRAHLEN = REAL && !/[?&]strahlen=0/.test(location.search), STRAHL_KRAFT = 1.25;
 const REAL_SONNE = [-0.41196, 0.74314, -0.52728];
 const REAL_BILD = {};
 function realBild(name, linear){
@@ -1613,7 +1503,6 @@ const camera = new THREE.PerspectiveCamera(64, innerWidth/innerHeight, 0.6, 400)
 // nur aus der Nähe, keine Innenräume hinter den Fenstern. Gemessen in der Handy-Ansicht:
 // vorher 2 Mio. Dreiecke / 790 Draw-Calls bei Pixeldichte 2.
 // gleiche Bedingung wie das kompakte Handy-HUD im CSS (Turbo-Balken liegt dort quer)
-var HANDY_HUD = matchMedia('(pointer:coarse) and (max-width:820px), (pointer:coarse) and (max-height:500px)');
 
 var MOBIL = (function(){
   const q = new URLSearchParams(location.search).get('mobil');
@@ -1889,7 +1778,11 @@ try{
       uVP:      { value: new THREE.Matrix4() },
       uVorherVP:{ value: new THREE.Matrix4() },
       uKamPos:  { value: new THREE.Vector3() },
-      uBieg:    { value: new THREE.Vector3() }
+      uBieg:    { value: new THREE.Vector3() },
+      tAO:      { value: null },
+      uAOTexel: { value: new THREE.Vector2(1/512, 1/512) },
+      uStrahl:  { value: 0.0 },
+      uSonneR:  { value: new THREE.Vector3(0, 1, 0) }
     },
     vertexShader: [
       'varying vec2 vUv;',
@@ -1898,6 +1791,7 @@ try{
     fragmentShader: [
       'uniform sampler2D tDiffuse;',
       'uniform sampler2D tTiefe;',
+      'uniform sampler2D tAO; uniform vec2 uAOTexel; uniform float uStrahl; uniform vec3 uSonneR;',
       'uniform float uNah, uFern;',
       'uniform float uAmount;',
       'uniform float uSeed;',
@@ -1924,7 +1818,8 @@ try{
       '  vec3 m = texture2D(tDiffuse, uv).rgb;',
       '  float lnw = dot(nw, L), lne = dot(ne, L), lsw = dot(sw, L), lse = dot(se, L), lm = dot(m, L);',
       '  float lmin = min(lm, min(min(lnw, lne), min(lsw, lse))), lmax = max(lm, max(max(lnw, lne), max(lsw, lse)));',
-      '  if(lmax - lmin < max(0.04, lmax * 0.125)) return m;',
+      // Schärfen aus denselben fünf Proben, begrenzt auf die Nachbarwerte (keine Säume)
+      '  if(lmax - lmin < max(0.04, lmax * 0.125)) return clamp(m + (m - (nw + ne + sw + se) * 0.25) * 0.55, min(m, min(min(nw, ne), min(sw, se))), max(m, max(max(nw, ne), max(sw, se))));',
       '  vec2 dir = vec2(-((lnw + lne) - (lsw + lse)), (lnw + lsw) - (lne + lse));',
       '  float red = max((lnw + lne + lsw + lse) * 0.03125, 0.0078125);',
       '  float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);',
@@ -1958,7 +1853,7 @@ try{
       '      vec3 acc = vec3(0.0);',
       '#ifdef GK_MOBIL',
       '      for(int i = 0; i < 5; i++) acc += texture2D(tDiffuse, vUv - vel * (float(i) / 4.0 - 0.5)).rgb;',
-      '      c.rgb = acc / 5.0;',
+      '      c.rgb = mix(c.rgb, acc / 5.0, smoothstep(0.0007, 0.0035, vl));',   // langsame Stellen behalten die Kantenglättung
       '#else',
       '      for(int i = 0; i < 10; i++) acc += texture2D(tDiffuse, vUv - vel * (float(i) / 9.0 - 0.5)).rgb;',
       '      c.rgb = acc / 10.0;',
@@ -1967,11 +1862,20 @@ try{
       '  }',
       // Umgebungsverdeckung: wo Flächen aufeinandertreffen (Hausfuß, unter Markisen und
       // Balkonen, unter Autos) kommt weniger Himmelslicht an. Aus der Tiefe gerechnet.
+      // Handy: eigener Durchgang in halber Auflösung (aoDurchgang), hier nur noch weich
+      // und kantentreu eingelesen. Sechs verrauschte Proben direkt im Bild gaben ein Punktraster.
       '#ifdef GK_MOBIL',
-      '  const int AN = 6; const float AF = 50.0;',
+      '  if(uTagNeu > 0.5 && zl < 90.0){',
+      '    float aS = 0.0, aW = 1e-4;',
+      '    for(int i = 0; i < 4; i++){',
+      '      vec2 q4 = texture2D(tAO, vUv + (vec2(i == 0 || i == 2 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0)) * uAOTexel).rg;',
+      '      float g4 = exp(-abs(q4.g - zl) / (0.04 * zl + 0.06)); aS += q4.r * g4; aW += g4;',
+      '    }',
+      '    float ao = aW > 0.02 ? aS / aW : 1.0;',
+      '    c.rgb *= mix(vec3(1.0), mix(vec3(ao), vec3(1.0), vec3(0.06, 0.03, 0.0)), 1.0 - smoothstep(54.0, 90.0, zl));',
+      '  }',
       '#else',
       '  const int AN = 14; const float AF = 100.0;',
-      '#endif',
       '  if(uTagNeu > 0.5 && zl < AF){',
       '    vec3 nW = normalize(cross(dFdx(wp), dFdy(wp)));',
       '    if(dot(nW, uKamPos - wp) < 0.0) nW = -nW;',
@@ -1987,6 +1891,7 @@ try{
       '    float ao = clamp(1.0 - occ / float(AN) * 1.15, 0.28, 1.0);',
       '    c.rgb *= mix(vec3(1.0), mix(vec3(ao), vec3(1.0), vec3(0.06, 0.03, 0.0)), 1.0 - smoothstep(AF * 0.6, AF, zl));',
       '  }',
+      '#endif',
       // Nasse Straße (planare Spiegelung im Bildraum): Fahrbahn und Gehweg werden dunkel
       // und spiegeln, was über ihnen steht — Häuser, Leuchtreklamen, Scheinwerfer.
       // Der Strahl läuft in Weltkoordinaten nach oben und wird an der Tiefe getroffen.
@@ -2060,6 +1965,19 @@ try{
       '  himmel = mix(himmel, mix(vec3(0.80, 0.84, 0.88), vec3(0.64, 0.74, 0.86), smoothstep(0.5, 0.98, vUv.y)), R);',
       '  himmel = mix(himmel, mix(vec3(0.42, 0.38, 0.5), vec3(0.15, 0.2, 0.36), smoothstep(0.45, 0.98, vUv.y)), uNacht);',
       '  c.rgb = mix(c.rgb, himmel, dunst);',
+      // Sonnenstrahlen: sonnige Luft zwischen Kamera und Bildpunkt leuchtet, Luft im
+      // Hausschatten nicht (lichtDurchgang). Gegen die Sonne geschaut am stärksten.
+      '  if(uStrahl > 0.005){',
+      '    float sS = 0.0, sW = 1e-4;',
+      '    for(int i = 0; i < 4; i++){',
+      '      vec2 q5 = texture2D(tAO, vUv + (vec2(i == 0 || i == 2 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0)) * uAOTexel).bg;',
+      '      float g5 = exp(-abs(min(q5.g, 90.0) - min(zl, 90.0)) / (0.06 * min(zl, 90.0) + 0.1)); sS += q5.r * g5; sW += g5;',
+      '    }',
+      '    float ct = dot(normalize(wp - uKamPos), uSonneR);',
+      '    float ph = 0.30 + 1.1 * pow(clamp(ct * 0.5 + 0.5, 0.0, 1.0), 5.0);',
+      '    float st = sW > 0.02 ? 0.42 * (1.0 - exp(-sS / sW / 0.42)) : 0.0;',
+      '    c.rgb += vec3(1.0, 0.87, 0.64) * st * ph * uStrahl * (1.0 - 0.8 * c.rgb) * (zl > 330.0 ? 0.45 : 1.0);',
+      '  }',
       // Weichzeichner-Schimmer (wie ein Pro-Mist-Filter): helle Flächen strahlen
       // weich in die Umgebung — verträumt, ohne dass es unscharf wirkt.
       '#ifndef GK_MOBIL',
@@ -2106,9 +2024,87 @@ try{
   if(MOBIL) GradeShader.defines = {GK_MOBIL: ''};
   window.gradePass = new THREE.ShaderPass(GradeShader);
   gradePass.uniforms.tTiefe.value = tiefe;
+  // Licht-Durchgang in halber Auflösung: r = Eckenschatten (nur Handy), g = Tiefe, b = Sonnenstrahlen
+  if(MOBIL || STRAHLEN){
+    const aoMat = new THREE.ShaderMaterial({
+      defines: MOBIL ? {AO_AN: '', SN: 7} : {SN: 14},
+      extensions: {derivatives: true}, depthTest: false, depthWrite: false,
+      uniforms: {tTiefe: {value: tiefe}, uNah: {value: camera.near}, uFern: {value: camera.far}, uSeite: {value: 1}, uVoll: {value: new THREE.Vector2(2, 2)},
+        tSonne: {value: null}, uSonneM: {value: new THREE.Matrix4()}, uStrahlAn: {value: 0}, uSonneR: gradePass.uniforms.uSonneR,
+        uProjInv: gradePass.uniforms.uProjInv, uCamWelt: gradePass.uniforms.uCamWelt, uKamPos: gradePass.uniforms.uKamPos},
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: [
+        '#include <packing>',
+        'uniform sampler2D tSonne; uniform mat4 uSonneM; uniform float uStrahlAn;',
+        'uniform highp sampler2D tTiefe; uniform float uNah, uFern, uSeite; uniform vec2 uVoll; uniform mat4 uProjInv, uCamWelt; uniform vec3 uKamPos; varying vec2 vUv;',
+        'vec3 weltPos(vec2 uv, float d){ vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (uCamWelt * v).xyz; }',
+        'uniform vec3 uSonneR; float hashB(vec2 i){ return fract(sin(dot(mod(i, 512.0), vec2(12.9898, 78.233))) * 43758.5453); }',
+        'float rauschB(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hashB(i), hashB(i + vec2(1.0, 0.0)), f.x), mix(hashB(i + vec2(0.0, 1.0)), hashB(i + vec2(1.0, 1.0)), f.x), f.y); }',
+        'void main(){',
+        // auf die Mitte eines Tiefenpixels einrasten: genau auf der Kante rundet die GPU je Zeile anders (Streifen)
+        '  vec2 u0 = (floor(vUv * uVoll + 0.25) + 0.5) / uVoll;',
+        '  float d = texture2D(tTiefe, u0).x, zl = uNah * uFern / (uFern - d * (uFern - uNah));',
+        '  vec3 wp = weltPos(u0, d); vec3 nW = normalize(cross(dFdx(wp), dFdy(wp)));',
+        '  vec2 k4 = mod(floor(gl_FragCoord.xy), 4.0); float muster = mod((k4.x * 4.0 + k4.y) * 7.0, 16.0) / 16.0;',
+        // Der Blickstrahl fragt unterwegs die Schattenkarte: steht dieser Punkt in der Sonne?
+        '  float strahl = 0.0;',
+        '  if(uStrahlAn > 0.5){',
+        '    vec3 rd = wp - uKamPos; float L = min(length(rd), 62.0); rd = normalize(rd);',
+        '    for(int i = 0; i < SN; i++){',
+        '      vec3 p = uKamPos + rd * L * (float(i) + muster + 0.03) / float(SN), q = (uSonneM * vec4(p, 1.0)).xyz;',
+        // Staub liegt in der Straßenschlucht, nicht vor dem Himmel
+        '      float dichte = exp(-max(p.y - 4.0, 0.0) / 9.0);',
+        '      if(q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) strahl += dichte * step(q.z - 0.002, unpackRGBAToDepth(texture2D(tSonne, q.xy)));',
+        '    }',
+        '    strahl *= L / (17.0 * float(SN));',
+        // Parallele Strahlen laufen im Bild auf die Sonne zu. Das Muster hängt deshalb am Winkel um die
+        // Sonnenrichtung und wandert langsam mit der Fahrt (jede Häuserlücke wirft andere Strahlen).
+        '    vec3 e1 = normalize(cross(uSonneR, vec3(0.0, 1.0, 0.0))), e2 = cross(uSonneR, e1);',
+        '    float wi = atan(dot(rd, e1), dot(rd, e2)), fz = uKamPos.z * 0.022;',
+        '    float bahn = rauschB(vec2(wi * 9.0 + 40.0, fz)) * 0.62 + rauschB(vec2(wi * 24.0 + 90.0, fz * 1.7)) * 0.38;',
+        '    strahl *= 0.22 + 1.9 * smoothstep(0.42, 0.74, bahn);',
+        '  }',
+        '#ifndef AO_AN',
+        '  gl_FragColor = vec4(1.0, zl, strahl, 1.0); return;',
+        '#else',
+        '  if(zl > 90.0){ gl_FragColor = vec4(1.0, zl, strahl, 1.0); return; }',
+        '  if(dot(nW, uKamPos - wp) < 0.0) nW = -nW;',
+        // festes 4x4-Muster: der Weichzeichner im Bildfilter mittelt genau über eine Kachel
+        '  float dreh = 6.2831 * muster;',
+        '  vec2 rad = vec2(uSeite, 1.0) * clamp(0.75 / zl, 0.004, 0.11); float occ = 0.0;',
+        '  for(int i = 0; i < 8; i++){',
+        '    float fi = (float(i) + 0.5) / 8.0, w = dreh + float(i) * 2.399963;',
+        '    vec2 suv = (floor((u0 + vec2(cos(w), sin(w)) * rad * sqrt(fi)) * uVoll) + 0.5) / uVoll;',
+        '    vec3 v = weltPos(suv, texture2D(tTiefe, suv).x) - wp; float vv = dot(v, v);',
+        '    occ += max(0.0, dot(v, nW) - 0.0015 * zl - 0.02) / (vv + 0.05) * (1.0 - smoothstep(0.8, 2.6, vv));',
+        '  }',
+        '  gl_FragColor = vec4(clamp(1.0 - occ / 8.0 * 1.15, 0.28, 1.0), zl, strahl, 1.0);',
+        '#endif',
+        '}'].join('\n')});
+    const aoZiel = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false});
+    const aoFlaeche = new THREE.FullScreenQuad(aoMat);
+    window.aoDurchgang = new THREE.Pass();
+    aoDurchgang.needsSwap = false; aoDurchgang.ziel = aoZiel;
+    aoDurchgang.render = function(r, schreib, lies){
+      const GU = gradePass.uniforms, sk = sun.shadow.map;
+      GU.uStrahl.value = STRAHLEN && sk && !window.__strahlAus ? STRAHL_KRAFT * (1 - NACHT_U.value) : 0;
+      if((!MOBIL || GU.uTagNeu.value < 0.5) && GU.uStrahl.value < 0.005) return;
+      aoMat.uniforms.uStrahlAn.value = GU.uStrahl.value > 0.005 ? 1 : 0;
+      if(sk){ aoMat.uniforms.tSonne.value = sk.texture; aoMat.uniforms.uSonneM.value.copy(sun.shadow.matrix); }
+      GU.uSonneR.value.set(REAL_SONNE[0], REAL_SONNE[1], REAL_SONNE[2]);
+      const b = Math.max(1, lies.width >> 1), h = Math.max(1, lies.height >> 1);
+      if(aoZiel.width !== b || aoZiel.height !== h) aoZiel.setSize(b, h);
+      aoMat.uniforms.uSeite.value = h / b; aoMat.uniforms.uVoll.value.set(lies.width, lies.height);
+      gradePass.uniforms.uAOTexel.value.set(1 / b, 1 / h);
+      r.setRenderTarget(aoZiel); aoFlaeche.render(r);
+    };
+    gradePass.uniforms.tAO.value = aoZiel.texture;
+    composer.addPass(aoDurchgang);
+  }
   gradePass.uniforms.uNah.value = camera.near; gradePass.uniforms.uFern.value = camera.far;
   composer.addPass(gradePass);
-}catch(e){ composer = null; }
+}catch(e){ composer = null; window.gradePass = null; console.error("Composer", e.message); }
 
 // ---------- Prozedurale Detail-Texturen (PS-Look) ----------
 function makeTex(w, h, draw, repX, repY){
@@ -2549,7 +2545,7 @@ var baumModelle = [];
 // Krone auf die dunkle Kernkugel (Paul, 01.11.2026).
 // Handy: leichte Varianten aus blender/handy_lod.py (Bäume ~3k statt 10–15k Dreiecke,
 // Autos ~7,5–8,5k statt 21–39k). Auf dem Handy waren es sonst 2,2 Mio. Dreiecke je Bild.
-const HANDY_LOD = ['getkong-broccoli2', 'getkong-hecke', 'getkong-baum3', 'getkong-baum4', 'getkong-mcar2r', 'getkong-mcar4r', 'getkong-mcar5r'];
+const HANDY_LOD = ['getkong-broccoli2', 'getkong-hecke', 'getkong-baum3', 'getkong-baum4'];
 function handyLOD(pfad){
   if(!MOBIL) return pfad;
   return HANDY_LOD.some(function(n){ return pfad.indexOf(n + '.glb') >= 0; }) ? pfad.replace('.glb', '-lo.glb') : pfad;
@@ -2559,7 +2555,7 @@ function baumAusModell(hoehe){
   if(!baumModelle.length) return null;
   const kopie = baumModelle[(Math.random() * baumModelle.length) | 0].clone();
   kopie.userData.klon = true;
-  kopie.userData.prop = true; kopie.userData.propWeit = MOBIL ? 75 : 150;   // ~10k Dreiecke je Baum
+  kopie.userData.prop = true; kopie.userData.propWeit = MOBIL && !REAL ? 75 : 150;   // ~10k Dreiecke je Baum
   kopie.scale.setScalar(hoehe);
   kopie.rotation.y = Math.random() * Math.PI * 2;
   return kopie;
@@ -2594,14 +2590,21 @@ if(REAL) loadGLB(null, 'assets/getkong-linden.glb', function(gltf){
     const h = new THREE.Box3().setFromObject(m).max.y; m.scale.multiplyScalar(1 / h);
     const wrap = new THREE.Group(); wrap.add(m);
     m.traverse(function(o){
-      if(!o.isMesh) return; o.castShadow = !MOBIL; o.receiveShadow = true;
+      if(!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;     // 1.728 Dreiecke: auch am Handy
       if(o.material.name === 'blatt' && !o.material.userData.laub){
         const lm = o.material; lm.userData.laub = true; lm.envMapIntensity = 0.7;
-        lm.onBeforeCompile = function(sh){ sh.fragmentShader = sh.fragmentShader
+        lm.onBeforeCompile = function(sh){
+          // Wind im Laub: die Krone wiegt sich langsam, einzelne Zweige zittern schneller nach
+          sh.uniforms.uWindZ = ZEIT_U;
+          sh.vertexShader = 'uniform float uWindZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec3 wq = (modelMatrix * vec4(position, 1.0)).xyz; wq.z = mod(wq.z, 600.0);\n' +
+            '  float boe = 0.55 + 0.45 * sin(uWindZ * 0.55 + wq.z * 0.045);\n' +
+            '  float wg = sin(uWindZ * 1.5 + wq.z * 0.25 + wq.x * 0.3) * 0.09, zi = sin(uWindZ * 5.3 + wq.y * 2.6 + wq.x * 2.1) * 0.045;\n' +
+            '  transformed.x += (wg + zi) * boe; transformed.z += (wg * 0.5 - zi) * boe; transformed.y += zi * 0.6 * boe; }');
+          sh.fragmentShader = sh.fragmentShader
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); geometryNormal = normal;')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gg = max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0);' +
             ' totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05, 1.1, 0.55) * directionalLights[0].color * (0.10 + 0.30 * gg * gg); }'); };
-        lm.customProgramCacheKey = function(){ return 'laub'; };
+        lm.customProgramCacheKey = function(){ return 'laub-wind'; };
       }
     });
     blaetterVorbereiten(wrap); baumModelle.push(wrap);
@@ -3846,7 +3849,7 @@ const RIDER_HOEHE = 1.95;
 // Räder, Lenker). Rückweg: 'assets/getkong-rider3.glb' (starr, Meshy).
 // Seit 01.11.2026: Pauls Meshy-Fahrer (Broccoli Bike Ride) mit Skelett aus
 // blender/meshy_rider_rig.py — gleiche Gelenknamen, Rückweg: 'assets/getkong-hhrider.glb'.
-const RIDER_GLB = 'assets/getkong-mrider.glb';
+const RIDER_GLB = 'assets/getkong-kurier.glb';      // Rückweg: 'assets/getkong-mrider.glb'
 
 // ---------- Eigener Fahrer: Gelenke ----------
 // Das Blender-Modell bringt jedes bewegliche Teil als eigenen Knoten mit, den
@@ -3991,6 +3994,7 @@ function fahrerSammeln(m){
     t['ober_' + s].userData.ikRest = {o: o0, u: s0 - o0, f: t.skin ? 0 : -0.12};
     t['L1' + s] = u.length(); t['L2' + s] = f.length();
   }
+  armeRuhe(t, m);
   return t;
 }
 function beinIK(ober, unter, fuss, py, pz, L1, L2, knoechel, kOben, kHinten){
@@ -4006,6 +4010,155 @@ function beinIK(ober, unter, fuss, py, pz, L1, L2, knoechel, kOben, kHinten){
   unter.rotation.x = -(Math.PI - beta) - rest.u;
   // Fuß fast waagrecht, dazu das Fußgelenk-Spiel: oben Ferse tief, unten Spitze tief
   fuss.rotation.x = -(ober.rotation.x + unter.rotation.x) + rest.f + (knoechel || 0);
+}
+// ---------- Lebendiger Fahrer (30.12.2026) ----------
+// Nach den Begriffen aus dem Bewegungs-Video: Vorspannung, Schweben, Landung abfangen,
+// Nachschwingen. Alles nur im Bild. Sprunghöhe, Flugdauer und Kollision rechnen
+// unverändert mit S.y. Aus: ?leben=0
+const LEBEN = !/[?&]leben=0/.test(location.search);
+const LEB = {stil: {quer: 0, kipp: 0, nase: 0, hocke: 0.6, auf: 2, ab: 2.2, kopf: 0}, wurf: 0, h: 0, hv: 0, v0: 0, vAlt: 0, schwebe: 0, luft: 0, vyAlt: 0, vxAlt: 0, vAlt2: 0,
+  s: new THREE.Vector3(), sv: new THREE.Vector3(), uSchwung: {value: new THREE.Vector3()}, uWind: {value: new THREE.Vector2()}};
+// Absprung: tief in die Knie, sofort beim Tastendruck — das Rad hebt ohne Verzögerung ab
+function lebenAbsprung(staerke){
+  if(!LEBEN) return;
+  LEB.hv = Math.max(LEB.hv, 19 * (staerke || 1));
+  // Kein Sprung gleicht dem anderen: Seite, Querstellen, Kippen, Anhocken und Zeitpunkt werden neu gelost
+  const s = Math.abs(S.vx || 0) > 0.6 ? Math.sign(S.vx) : (Math.random() < 0.5 ? -1 : 1), z = (a, b) => a + Math.random() * (b - a);
+  LEB.stil = {quer: -s * z(0.03, 0.26), kipp: -s * z(-0.04, 0.20), nase: z(-0.07, 0.12), hocke: z(0.05, 0.85), auf: z(1.4, 3), ab: z(1.6, 3), kopf: -s * z(0, 0.4)};
+}
+function lebenLandung(vy){ if(LEBEN) LEB.hv += Math.min(34, Math.abs(vy) * 5.2); }
+function lebenUpdate(dt){
+  if(!LEBEN || dt <= 0) return;
+  const L = LEB, luft = !S.grounded || !!S.leap;
+  const vy = S.leap ? Math.cos(Math.PI * Math.min(1, S.leap.t / S.leap.dur)) * 6 : (S.grounded ? 0 : S.vy);
+  // Schweben: am Scheitel bleibt der Fahrer einen Moment stehen. Die Flugkurve wird oben
+  // flacher und unten steiler gezeichnet; Anfang, Höhe und Ende bleiben gleich.
+  if(!luft || S.leap){ L.v0 = 0; L.vAlt = 0; }
+  else { if(S.vy > L.vAlt + 0.5) L.v0 = S.vy; L.vAlt = S.vy; }
+  const q = L.v0 > 2 ? Math.min(1, Math.abs(S.vy) / L.v0) : 1, H = L.v0 * L.v0 / (-2 * CFG.gravity);
+  // 30.12.2026: Der Halt am Scheitel war als Pause zu sehen. Jetzt nur noch ein Viertel davon.
+  L.schwebe += (H * (q * q - Math.pow(q, 3)) * 0.25 - L.schwebe) * Math.min(1, dt * 14);
+  const st = L.stil, k_ = luft && !S.leap ? Math.sqrt(Math.max(0, 1 - q)) : 0;
+  L.wurf += (k_ - L.wurf) * (1 - Math.exp(-dt * 8));
+  // Haltung: 1 = zusammengekauert, -0.6 = gestreckt. Steigen streckt, oben zieht er das
+  // Rad an, zum Landen streckt er sich dem Boden entgegen.
+  const ziel = !luft ? 0 : (S.trick ? 0.75 : (vy > st.auf ? -0.45 : (vy < -st.ab ? -0.4 : st.hocke)));
+  const n = dt > 0.024 ? 3 : 2, h = dt / n;
+  for(let i = 0; i < n; i++){ L.hv += ((ziel - L.h) * 120 - L.hv * 16) * h; L.h += L.hv * h; }
+  L.h = Math.max(-0.8, Math.min(1.15, L.h));
+  // Rad in der Luft: Nase hoch beim Steigen, leicht runter vor der Landung
+  const luftZiel = luft && !S.leap ? Math.max(-0.09, Math.min(0.17, S.vy * 0.03)) + st.nase * k_ : 0;
+  L.luft += (luftZiel - L.luft) * (1 - Math.exp(-dt * 7));
+  // Nachschwingen von Jacke und Locken: weiche Feder, angestoßen von jeder Beschleunigung
+  const v = S.speed * turboSpeedMult(), k = Math.min(60, 1 / dt);
+  const ax = (S.vx - L.vxAlt) * k, ay = (vy - L.vyAlt) * k, az = -(v - L.vAlt2) * k;
+  L.vxAlt = S.vx; L.vyAlt = vy; L.vAlt2 = v;
+  L.sv.x += (-ax * 1.1 - L.s.x * 130 - L.sv.x * 9) * dt;
+  L.sv.y += (-Math.max(-90, Math.min(90, ay)) * 0.85 - L.s.y * 130 - L.sv.y * 8) * dt;
+  L.sv.z += (-Math.max(-40, Math.min(40, az)) * 0.7 - L.s.z * 130 - L.sv.z * 9) * dt;
+  L.s.addScaledVector(L.sv, dt); L.s.clampScalar(-1, 1);
+  L.uSchwung.value.copy(L.s);
+  // Fahrtwind: Phase läuft mit dem Tempo, deshalb aufsummiert statt Uhr mal Tempo
+  const w = Math.min(1.5, v / CFG.maxSpeed);
+  L.uWind.value.x += (w - L.uWind.value.x) * Math.min(1, dt * 3);
+  L.uWind.value.y = (L.uWind.value.y + dt * (7 + 19 * w)) % 628.318;
+}
+// Jackensaum und Locken flattern im Vertex-Shader (Netz liegt in Metern, Ruhelage).
+// Nur aus der Position gerechnet: an UV-Nähten liegen Punkte doppelt, sie müssen gleich wandern.
+
+// ---------- Brokkoli im Korb (31.12.2026, in ride/stadt/index gleich): echte Köpfe aus Code statt Kugelhaufen ----------
+// Krone = Kuppel mit Röschen (Zellmuster), Fugen dunkel über Eckenfarben; die feinen Knospen rechnet der Shader. Ersetzt die Kugeln im Netz rad_matt.
+var BROK_GROB = null;
+function brokkoliKorb(m, fein){
+  let o, li; m.traverse(function(q){ if(q.isSkinnedMesh && q.material.name === 'rad_matt') o = q; }); if(!o) return;
+  li = o.skeleton.bones.findIndex(function(b){ return b.name === 'lenkung'; });
+  // alte Kugeln und Strünke: grüne Ecken am Lenker
+  const c = o.geometry.attributes.color, ix = o.geometry.index.array, rest = [];
+  for(let i = 0; i < ix.length; i += 3){ const k = ix[i]; if(!(c.getY(k) > c.getX(k) * 1.3 && c.getY(k) > .05)) rest.push(ix[i], ix[i + 1], ix[i + 2]); }
+  if(rest.length === ix.length) return; o.geometry.setIndex(rest);
+  let saat = 7; const zu = function(){ saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+  const F = function(h){ return new THREE.Color(h).convertSRGBToLinear(); }, TIEF = F(0x15300f), MITTE = F(0x355f27), HELL = F(0x587f35), STRUNK = F(0xa8c07a);
+  const bau = function(nw, nh){ saat = 7; const P = [], C = [], I = [], t = new THREE.Color(), v = new THREE.Vector3(), M = new THREE.Matrix4(), ss = function(a, b, x){ x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    const netz = function(nx, ny, f){ const b = P.length / 3; for(let j = 0; j <= ny; j++) for(let i = 0; i <= nx; i++){ f(i / nx, j / ny); v.applyMatrix4(M); P.push(v.x, v.y, v.z); C.push(t.r, t.g, t.b); } for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ const a = b + j * (nx + 1) + i, d = a + nx + 1; I.push(a, a + 1, d, a + 1, d + 1, d); } };
+    const kopf = function(x, y, z, R, kx, kz){ M.makeRotationFromEuler(new THREE.Euler(kx, zu() * 6.28, kz)).setPosition(x, y, z);
+      const n = 62, K = [], ton = .88 + zu() * .24, gelb = zu() * .35, q0 = zu() * 6; for(let k = 0; k < n; k++){ const h = 1 - (k + .5) / n * 1.32, w = k * 2.39996 + zu() * .7, r = Math.sqrt(Math.max(0, 1 - h * h)); K.push([Math.cos(w) * r, h + (zu() - .5) * .14, Math.sin(w) * r, .82 + zu() * .40]); }
+      netz(nw, nh, function(a, b){ const th = b * 1.95, w = -a * 6.28319, s = Math.sin(th), X = Math.cos(w) * s, Y = Math.cos(th), Z = Math.sin(w) * s; let d1 = 9, d2 = 9, g = 1; for(const q of K){ const d = Math.hypot(X - q[0], Y - q[1], Z - q[2]) / q[3]; if(d < d1){ d2 = d1; d1 = d; g = q[3]; } else if(d < d2) d2 = d; }
+        const kante = ss(0, .16, d2 - d1), beule = Math.sqrt(Math.max(0, 1 - Math.pow(d1 / .30, 2))), r = R * (.84 + .12 * beule + .03 * kante + (g - 1) * .22 + .035 * Math.sin(X * 5 + q0) * Math.sin(Z * 5 + q0 * 2)) * (1 - .30 * ss(1.35, 1.95, th));
+        v.set(X * r, Y * r * .80, Z * r); const li = ss(1.75, .5, th); t.copy(TIEF).lerp(MITTE, (.35 + .65 * kante) * (.16 + .84 * li)).lerp(HELL, beule * (.4 + .6 * kante) * li * (.45 + gelb)).multiplyScalar(ton); });
+      netz(9, 2, function(a, b){ const w = -a * 6.28319, r = R * (.62 - .34 * b); v.set(Math.cos(w) * r, -R * (.12 + b * .75), Math.sin(w) * r); t.copy(STRUNK).multiplyScalar(.75 - .4 * b); }); };
+    // Füllung unter den Köpfen, damit kein Korbboden durchscheint
+    M.identity(); netz(6, 5, function(a, b){ v.set(-.150 + a * .30, 1.082 + Math.sin(a * 9) * Math.sin(b * 8) * .008, -.655 + b * .23); t.copy(TIEF).multiplyScalar(.8); });
+    const O = [[-.104, -.612, .058], [.004, -.618, .060], [.106, -.606, .056], [-.054, -.540, .062], [.056, -.536, .061], [-.108, -.470, .057], [-.002, -.464, .060], [.106, -.468, .058], [-.132, -.540, .036], [.134, -.536, .036], [-.052, -.632, .034], [.056, -.634, .034], [-.054, -.446, .034], [.054, -.446, .034]];
+    for(const q of O) kopf(q[0], 1.112 + (Math.abs(q[0]) < .08 ? .016 : 0) + zu() * .010, q[1], q[2] * (.97 + zu() * .1), (q[1] + .54) * 3 + (zu() - .5) * .3, -q[0] * 2.6 + (zu() - .5) * .3);
+    const G = new THREE.BufferGeometry(), n = P.length / 3, S = new Uint8Array(n * 4), W = new Float32Array(n * 4); for(let i = 0; i < n; i++){ S[i * 4] = li; W[i * 4] = 1; }
+    G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setAttribute('skinIndex', new THREE.BufferAttribute(S, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); G.setIndex(I); G.computeVertexNormals(); return G; };
+  const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .78, metalness: 0, side: THREE.DoubleSide}); mat.skinning = true; mat.name = 'rad_brokkoli'; mat.envMapIntensity = .7;
+  mat.onBeforeCompile = function(sh){
+    sh.vertexShader = 'varying vec3 vBrok;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrok = position;');
+    sh.fragmentShader = 'varying vec3 vBrok;\n' + sh.fragmentShader.replace('#include <common>', `#include <common>
+      vec3 brH(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+      float brZ(vec3 p){ vec3 b = floor(p - .5); float d = 9.; for(int i = 0; i < 8; i++){ vec3 g = b + vec3(mod(float(i), 2.), mod(floor(float(i) * .5), 2.), floor(float(i) * .25)); vec3 q = g + .5 + (brH(g + 50.) - .5) * .7 - p; d = min(d, dot(q, q)); } return 1. - min(1., d * 1.6); }
+      float brK = 0.;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 p = vBrok * 330.; float w = length(fwidth(p)), nah = 1. - smoothstep(.45, 1.3, w), gr = 1. - smoothstep(.45, 1.3, w * .42), kr = smoothstep(.0, .06, diffuseColor.g - diffuseColor.b * 1.6);
+        float a = nah > .01 ? brZ(p) : .55, b = gr > .01 ? brZ(p * .42 + 9.) : .55; brK = (mix(.55, a, nah) * .0013 + mix(.55, b, gr) * .0016) * kr;
+        diffuseColor.rgb *= mix(1., (.58 + .74 * mix(.55, a, nah)) * (.80 + .34 * mix(.55, b, gr)), kr); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.05, .80), smoothstep(.7, 1., a) * nah * kr); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), brA = cross(sy, normal), brB = cross(normal, sx); float de = dot(sx, brA); vec3 gr = sign(de) * (dFdx(brK) * brA + dFdy(brK) * brB); normal = normalize(abs(de) * normal - gr * .8); }`);
+  };
+  const g0 = fein ? bau(72, 32) : null; BROK_GROB = BROK_GROB || bau(26, 12);
+  const k = new THREE.SkinnedMesh(g0 || BROK_GROB, mat); k.name = 'fahrrad_brokkoli'; k.castShadow = k.receiveShadow = true; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); k.updateMatrixWorld(true); k.bind(o.skeleton, o.bindMatrix);
+}
+// ---------- Neuer Fahrer (getkong-kurier.glb, 30.12.2026) ----------
+// Mensch und Rad sind getrennte Netze. Arme knicken im Ellbogen, die Hände sitzen am Griff und drehen mit dem Lenker.
+const AK = {v: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Vector3(), n: new THREE.Vector3(), f: new THREE.Vector3(), z: new THREE.Vector3(), pol: new THREE.Vector3(),
+  a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion(), oben: new THREE.Vector3(0, 1, 0), eins: new THREE.Quaternion()};
+function akDreh(o, d0, n0, d1, n1){ AK.c.crossVectors(d0, n0); AK.m2.makeBasis(d0, n0, AK.c).transpose(); AK.c.crossVectors(d1, n1); AK.m.makeBasis(d1, n1, AK.c); return o.setFromRotationMatrix(AK.m.multiply(AK.m2)); }
+// Arm s ('l' oder 'r') greift nach AK.z (im Raum des Rumpfs), der Ellbogen zeigt Richtung AK.pol
+function armKnick(t, s){ const arm = t['arm_' + s], el = t['elle_' + s], R = t.armRuhe[s], v = AK.v.copy(AK.z).sub(arm.position), D0 = v.length() || 1e-4, max = R.L1 + R.L2 - .004, D = Math.min(D0, max), u = AK.u.copy(v).multiplyScalar(1 / D0);
+  arm.scale.setScalar(Math.min(1.1, Math.max(1, D0 / max))); const x = (R.L1 * R.L1 - R.L2 * R.L2 + D * D) / (2 * D), y = Math.sqrt(Math.max(0, R.L1 * R.L1 - x * x)), p = AK.p.copy(AK.pol).addScaledVector(u, -AK.pol.dot(u)).normalize();
+  AK.e.copy(u).multiplyScalar(x).addScaledVector(p, y); AK.n.crossVectors(p, u).normalize(); AK.f.copy(u).multiplyScalar(D).sub(AK.e).normalize(); AK.e.normalize();
+  akDreh(arm.quaternion, R.e, R.n, AK.e, AK.n); akDreh(AK.q2, R.f, R.n, AK.f, AK.n); el.quaternion.copy(arm.quaternion).invert().multiply(AK.q2); }
+function armeRuhe(t, m){ for(const n of ['becken', 'elle_l', 'elle_r', 'hand_l', 'hand_r', 'griff_l', 'griff_r']){ t[n] = m.getObjectByName(n); if(!t[n]) return; } t.neu = true; t.armRuhe = {}; if(_radMat){ _radMat.blech.color.setHex(0x24522c).convertSRGBToLinear(); _radMat.blech.metalness = .2; _radMat.blech.roughness = .3; }
+  for(const s of ['l', 'r']){ const e = t['elle_' + s].position.clone(), f = t['hand_' + s].position.clone(), n = new THREE.Vector3().crossVectors(e, f).normalize(), g = e.clone().add(f), u = g.clone().normalize(), R = t.armRuhe[s] = {L1: e.length(), L2: f.length(), pol: e.clone().addScaledVector(u, -e.dot(u)).normalize(), n: n};
+    R.e = e.clone().normalize(); R.f = f.clone().normalize(); R.griff = g.add(t['arm_' + s].position).add(t.rumpf.position).sub(t.lenkung.position); } }
+// frei 0 = Hand am Griff, 1 = Hand am Punkt (fx, fy, fz) neben der Schulter
+function handGriff(t, s, frei, fx, fy, fz){ const R = t.armRuhe[s], q = s === 'l' ? -1 : 1; AK.q.copy(t.rumpf.quaternion).invert(); AK.z.copy(R.griff).applyAxisAngle(AK.oben, t.lenkung.rotation.y).add(t.lenkung.position).sub(t.rumpf.position).applyQuaternion(AK.q); AK.pol.copy(R.pol);
+  if(frei > .01){ AK.a.copy(t['arm_' + s].position); AK.a.x += q * fx; AK.a.y += fy; AK.a.z += fz; AK.z.lerp(AK.a, frei); AK.z.x += q * .16 * Math.sin(Math.PI * frei); AK.pol.lerp(AK.a.set(q * .25, -1, .35), frei); }
+  armKnick(t, s); AK.q3.copy(t.rumpf.quaternion).multiply(t['arm_' + s].quaternion).multiply(t['elle_' + s].quaternion).invert(); AK.q2.setFromAxisAngle(AK.oben, t.lenkung.rotation.y); t['hand_' + s].quaternion.copy(AK.q3.multiply(AK.q2)).slerp(AK.eins, Math.min(1, frei)); }
+function beckenMit(t, k){ t.becken.position.copy(t.rumpf.position); t.becken.quaternion.copy(AK.eins).slerp(t.rumpf.quaternion, k); }
+function flatterStoff(mat){
+  if(!LEBEN || mat.userData.flattert) return; mat.userData.flattert = true;
+  const vorher = mat.onBeforeCompile, schl = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = function(sh, r){
+    if(vorher) vorher.call(mat, sh, r);
+    sh.uniforms.uSchwung = LEB.uSchwung; sh.uniforms.uWindF = LEB.uWind;
+    sh.vertexShader = 'uniform vec3 uSchwung; uniform vec2 uWindF;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
+      '#include <begin_vertex>',
+      '{ vec3 q = position; float w = uWindF.x, t = uWindF.y;',
+      // Locken unter der Kappe
+      '  float haar = smoothstep(1.61, 1.68, q.y) * (1.0 - smoothstep(1.73, 1.79, q.y)) * smoothstep(0.15, 0.25, q.z);',
+      '  transformed += haar * (uSchwung * 0.055 + vec3(sin(t * 1.1 + q.y * 40.0) * 0.010, 0.012 + sin(t * 1.35 + q.x * 34.0) * 0.009, 0.022 + sin(t + q.x * 26.0) * 0.010) * w);',
+      // Jackensaum hinten: unten frei, zur Schulter hin fest
+      '  float saum = (1.0 - smoothstep(1.12, 1.44, q.y)) * smoothstep(1.03, 1.10, q.y) * smoothstep(0.20, 0.40, q.z);',
+      '  float welle = sin(t - q.y * 17.0 + q.x * 7.0) * 0.6 + sin(t * 1.7 - q.y * 11.0 - q.x * 13.0) * 0.4;',
+      '  transformed += saum * (uSchwung * vec3(0.05, 0.085, 0.05) + vec3(0.0, 0.012 * w, (0.030 + welle * 0.024) * w)); }'].join('\n'));
+  };
+  mat.customProgramCacheKey = function(){ return schl + '|flattert'; };
+  mat.needsUpdate = true;
+}
+// Hand am Lenker halten, wenn der Oberkörper sich anders neigt als in der Grundhaltung:
+// Arm zeigt auf den alten Griffpunkt und wird bis 12 % kürzer oder länger.
+function handHalten(t, arm, py0, pz0, rx0, ax0, rx1){
+  const hy = -0.347, hz = -0.49, A = arm.position, P = t.rumpf.position;
+  const c0 = Math.cos(rx0), s0 = Math.sin(rx0), cg = Math.cos(rx0 + ax0), sg = Math.sin(rx0 + ax0);
+  const gy = py0 + A.y * c0 - A.z * s0 + hy * cg - hz * sg, gz = pz0 + A.y * s0 + A.z * c0 + hy * sg + hz * cg;
+  const c1 = Math.cos(rx1), s1 = Math.sin(rx1);
+  const dy = gy - (P.y + A.y * c1 - A.z * s1), dz = gz - (P.z + A.y * s1 + A.z * c1);
+  let th = Math.atan2(dz, dy) - Math.atan2(hz, hy);
+  if(th > Math.PI) th -= 2 * Math.PI; else if(th < -Math.PI) th += 2 * Math.PI;
+  arm.rotation.x = th - rx1;
+  arm.scale.setScalar(Math.max(0.88, Math.min(1.12, Math.hypot(dy, dz) / Math.hypot(hy, hz))));
 }
 function fahrerAnimieren(kurbel, steer, dt){
   const t = fahrer;
@@ -4029,10 +4182,12 @@ function fahrerAnimieren(kurbel, steer, dt){
   // Die IK rechnet ab der verschobenen Hüfte, die Füße bleiben auf den Pedalen.
   const st = S.stehen || 0;
   if(t.sattel && !t.ruhe.sattel) t.ruhe.sattel = t.sattel.position.clone();
-  const hoch = t.huefteHoch + 0.06 * st;
+  const hoch0 = t.huefteHoch + 0.06 * st, lh = LEBEN ? LEB.h : 0;
+  // Kauern: Hüfte tief und nach hinten (nie unter den Sattel). Strecken: hoch aus dem Rad.
+  const hoch = Math.max(t.huefteHoch - 0.01, hoch0 - 0.10 * lh);
   for(const n of ['ober_l', 'ober_r', 'rumpf']){
     t[n].position.copy(t.ruhe[n]);
-    t[n].position.y += hoch; t[n].position.z -= 0.06 * st;
+    t[n].position.y += hoch; t[n].position.z -= 0.06 * st - 0.07 * Math.max(0, lh);
   }
   // Sattel geht mit der festen Sitzhöhe mit, nicht mit dem Wiegetritt
   if(t.sattel){ t.sattel.position.copy(t.ruhe.sattel); t.sattel.position.y += t.huefteHoch; }
@@ -4054,22 +4209,35 @@ function fahrerAnimieren(kurbel, steer, dt){
   // Oberkörper: bei Tempo tiefer über dem Lenker, im Sitzen ein leichtes Nicken
   // im Tritt, im Wiegetritt Pendeln gegen das Rad. Negativ heißt nach vorn.
   const tempo = Math.min(1, S.speed / CFG.maxSpeed);
-  const rx = -t.rumpfVor - tempo * 0.06 - st * 0.14 + Math.sin(kurbel * 2) * 0.018 * (1 - st) - (FAHR ? S.f.nick * 1.4 + S.f.feder * 2.2 : 0);   // Bremsen: Arme stützen, Oberkörper kommt hoch
+  const rx0 = -t.rumpfVor - tempo * 0.06 - st * 0.14 + Math.sin(kurbel * 2) * 0.018 * (1 - st) - (FAHR ? S.f.nick * 1.4 + S.f.feder * 2.2 : 0);   // Bremsen: Arme stützen, Oberkörper kommt hoch
+  const rx = rx0 - 0.30 * lh;
   t.rumpf.rotation.x = rx;
   t.rumpf.rotation.z = (FAHR ? S.lean * 0.28 : -l * 0.10) - Math.sin(kurbel) * 0.07 * st;
-  t.rumpf.rotation.y = -l * 0.08;
-  t.kopf.rotation.x = -rx * 0.8;                      // Blick bleibt auf der Straße
-  t.kopf.rotation.y = -l * 0.35;
+  // Gegendrehung: die Schultern arbeiten gegen das tretende Bein, der Kopf bleibt ruhig
+  const gegen = LEBEN ? Math.sin(kurbel) * (S.grounded ? 0.032 : 0) : 0;
+  t.rumpf.rotation.y = -l * 0.08 + gegen;
+  t.kopf.rotation.x = -rx * 0.8 - (LEBEN ? Math.max(-0.12, Math.min(0.12, LEB.hv * 0.012)) : 0);   // Blick bleibt auf der Straße, Kopf kommt nach
+  t.kopf.rotation.y = -l * 0.35 - gegen + (LEBEN ? LEB.stil.kopf * LEB.wurf : 0);
   t.kopf.rotation.z = FAHR ? -(t.rumpf.rotation.z + S.lean) * 0.6 : -t.rumpf.rotation.z * 0.6;   // Augen bleiben waagrecht
   // Hände bleiben am Lenker: halber Ausgleich der Rumpfneigung, dazu folgen
   // sie dem eingeschlagenen Lenker (links vor, rechts zurück).
-  const ax = -rx * 0.5 - t.huefteHoch * 1.2;          // höhere Hüfte: Arme etwas tiefer an den Lenker
+  const ax = -rx0 * 0.5 - t.huefteHoch * 1.2;          // höhere Hüfte: Arme etwas tiefer an den Lenker
   t.arm_l.rotation.x = ax + einschlag * 0.5; t.arm_r.rotation.x = ax - einschlag * 0.5;
+  if(LEBEN && !t.neu){
+    const py0 = t.ruhe.rumpf.y + hoch0, pz0 = t.ruhe.rumpf.z - 0.06 * st;
+    handHalten(t, t.arm_l, py0, pz0, rx0, t.arm_l.rotation.x, rx);
+    handHalten(t, t.arm_r, py0, pz0, rx0, t.arm_r.rotation.x, rx);
+  }
+  if(t.neu){
+    let w = 0; if(S.throwAnim){ w = Math.sin(Math.min(1, S.throwAnim.t / S.throwAnim.dur) * Math.PI); t.rumpf.rotation.y += w * 0.25; }
+    beckenMit(t, 0.4); handGriff(t, 'l', 0); handGriff(t, 'r', w, 0.12, 0.40, -0.24);   // Wurf: rechte Hand holt über den Kopf aus
+    return;
+  }
   t.arm_l.rotation.z = -t.rumpf.rotation.z * 0.7; t.arm_r.rotation.z = -t.rumpf.rotation.z * 0.7;
   // Wurf: rechter Arm löst sich vom Lenker, holt über den Kopf aus
   if(S.throwAnim){
     const w = Math.sin(Math.min(1, S.throwAnim.t / S.throwAnim.dur) * Math.PI);
-    t.arm_r.rotation.x = w * 1.9;
+    t.arm_r.rotation.x = w * 1.9; t.arm_r.scale.setScalar(1);
     t.arm_r.rotation.z = -w * 0.35;
     t.rumpf.rotation.y += w * 0.25;
   }
@@ -4199,6 +4367,7 @@ function skinHuelle(root, probenZiel){
 
 loadGLB(null, RIDER_GLB, function(gltf){
   const m = gltf.scene;
+  if(RIDER_GLB.includes('kurier')) brokkoliKorb(m, false);   // hier sieht man den Korb nur von hinten, die leichte Fassung genügt
   const eigener = fahrerSammeln(m);  // Blender-Kurier: schon in Metern und Fahrtrichtung
   if(!eigener) m.rotation.y += Math.PI;   // Meshy exportiert nach vorn — Kamera sieht das Heck
   riderModel = new THREE.Group();
@@ -4209,16 +4378,19 @@ loadGLB(null, RIDER_GLB, function(gltf){
   shadowify(riderModel);
   riderModel.traverse(function(o){
     if(o.isMesh && _radMat && (o.material === _radMat.schleier || o.material === _radMat.turbo)) o.castShadow = false;
+    if(o.isSkinnedMesh && /^rad_/.test(o.material.name)){ o.material.envMapIntensity = 0.7; return; }   // Rad: eigene Materialien, Lack und Chrom
     if(o.isSkinnedMesh){
       // Meshys Metall-Karte macht Jacke, Jeans und Haut zu Metall/Lack (Metallizität 1) —
       // daher der Plastik-Look. Stoff ist nicht metallisch und matt.
       const mt = o.material;
       mt.metalnessMap = null; mt.metalness = 0;
       mt.roughness = 1; mt.envMapIntensity = 0.55;
+      if(eigener && eigener.neu){ mt.roughnessMap = null; mt.roughness = 0.86; }   // Stoff matt, sonst glänzt die Jeans
       if(mt.normalScale) mt.normalScale.set(1.3, 1.3);        // Stofffalten etwas plastischer
       mt.needsUpdate = true;
       randLicht(mt);
       farbZeile(mt, 'fahrer', 'float gr = smoothstep(0.2, 0.5, (c.g - max(c.r, c.b)) / max(c.g, 0.01)); c = mix(c, mix(vec3(g), c, 0.88) * 1.25, gr);');
+      flatterStoff(mt);
     }
   });
   player.add(riderModel);
@@ -4319,8 +4491,7 @@ function initRecordTracker(){
     : loadScores().map(function(s){ return s.d; });
   hsTargets = dists.filter(d=>{ if(seen[d]) return false; seen[d]=1; return d > 0; }).sort((a,b)=>a-b);
   hsIdx = 0;
-  el('next').style.display = hsTargets.length ? 'block' : 'none';
-  bestenPlatzZeigen();
+  zeile.text = '';
 }
 function bestenPlatzMerken(platz){
   try{
@@ -4328,13 +4499,7 @@ function bestenPlatzMerken(platz){
     if(platz < alt) localStorage.setItem('gk_bestplatz', String(platz));
   }catch(e){}
 }
-function bestenPlatzZeigen(){
-  const b = el('bestPlatz');
-  if(!b) return;
-  let p2 = 99;
-  try{ p2 = parseInt(localStorage.getItem('gk_bestplatz') || '99', 10); }catch(e){}
-  b.textContent = (p2 < 99) ? ('Bester Platz: ' + p2) : '';
-}
+
 // Angesagt wird nur an diesen Plätzen (Paul, 18.11.2026) — bei jedem einzelnen
 // Platz kam sonst im Sekundentakt Toast, Blitz, Wackler und Fanfare.
 const PLATZ_ANSAGEN = [60, 50, 40, 30, 20, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2];
@@ -4346,34 +4511,22 @@ function updateRecordTracker(){
     hsIdx++;
     if(hsIdx >= hsTargets.length) rekord = true;
     else if(PLATZ_ANSAGEN.indexOf(rank) >= 0) ansage = ansage ? Math.min(ansage, rank) : rank;
-    bestenPlatzMerken(rank); bestenPlatzZeigen();
+    bestenPlatzMerken(rank);
   }
   // Mehrere Plätze in einem Bild: nur der beste wird angesagt
   if(rekord || ansage){
-    if(rekord) showToast('Neuer Rekord.', 'Ab hier ist alles deins.');
-    else showToast('Platz ' + ansage, '');
+    if(rekord) showToast('Neuer Rekord.', 'Ab hier ist alles deins.', {ikone:'fahne', rang:4, dauer:2200});
+    else showToast('Platz ' + ansage + '.', '', {ikone:'hoch', rang:2, dauer:1400});
     flash('#c2e67e', 0.3); shake(0.35, 0.4); sfxLevelUp();
   }
-  const lbl = el('nextlabel'), bar = el('nextbar');
-  const rz = el('rekordZeile');
-  if(rz){
-    const rekord = hsTargets[hsTargets.length - 1];
-    const bisRekord = Math.ceil(rekord - S.score);
-    rz.textContent = bisRekord > 0 ? ('Noch ' + bisRekord.toLocaleString('de-DE') + ' m bis Rekord') : 'Neuer Rekord!';
-  }
-  if(hsIdx < hsTargets.length){
-    const target = hsTargets[hsIdx], base = hsIdx > 0 ? hsTargets[hsIdx-1] : 0;
-    const fehlt = Math.max(0, Math.ceil(target - S.score));
-    const jetztPlatz = hsTargets.length - hsIdx;      // der Platz, auf dem man steht
-    const naechster = jetztPlatz - 1;                 // der, den man als Nächstes holt
-    // Vor Platz 1 liegt kein Platz 0, sondern der Rekord.
-    lbl.textContent = naechster >= 1
-      ? ('PLATZ ' + jetztPlatz + ' · ' + fehlt.toLocaleString('de-DE') + ' M BIS PLATZ ' + naechster)
-      : ('PLATZ 1 · ' + fehlt.toLocaleString('de-DE') + ' M BIS ZUM REKORD');
-    bar.style.width = Math.min(100, Math.max(0, (S.score - base) / Math.max(1, target - base) * 100)) + '%';
-  } else {
-    lbl.textContent = 'NEUER REKORD';
-    bar.style.width = '100%';
+  // Eine Zeile unter den Metern: was als Nächstes zu holen ist
+  const m = function(z){ return Math.max(0, Math.ceil(z - S.score)).toLocaleString('de-DE') + ' m'; };
+  if(hsIdx >= hsTargets.length) zeile.text = 'Neuer Rekord!';
+  else if(TOUCH) zeile.text = 'Noch ' + m(hsTargets[hsTargets.length - 1]) + ' bis Rekord';
+  else {
+    const platz = hsTargets.length - hsIdx;         // der Platz, auf dem man steht
+    zeile.text = platz > 1 ? 'Platz ' + platz + ', noch ' + m(hsTargets[hsIdx]) + ' bis Platz ' + (platz - 1)
+                           : 'Noch ' + m(hsTargets[hsIdx]) + ' bis Rekord';
   }
 }
 
@@ -4643,7 +4796,7 @@ function kreuzungBauen(ch){
       }
       // geparkte Autos am Rand der Seitenstraße
       if(typeof carTemplates !== 'undefined' && carTemplates.length && Math.random() < 0.8){
-        const pc = makeCar(); pc.rotation.y = s * Math.PI / 2 * (b > 0 ? 1 : -1);
+        const pc = makeCar(true); pc.rotation.y = s * Math.PI / 2 * (b > 0 ? 1 : -1);
         pc.position.set(s * (24 + Math.random() * 34), 0, zc + b * (B / 2 - 1.15)); pc.userData.prop = true; add(pc);
       }
       // Linde auf dem Gehweg
@@ -4671,14 +4824,14 @@ function kreuzungBauen(ch){
 // richtung +1: Wand zeigt nach +z (Einmündung liegt dahinter), -1: nach -z.
 // Wände statt Bounding-Boxen: Balkone/Markisen stehen um 'vorsprung' vor der Wand.
 // Die Wand des Klons steht 10 cm vor der Seitenwand, seine eigene Seitenwand
-// 10 cm hinter der Hauptfassade — so verdeckt jede Wand die nackte der anderen.
+// 34 cm hinter der Hauptfassade — so verdeckt jede Wand die nackte der anderen.
 function eckFassade(ch, modell, hoehe, side, xFront, zWand, richtung, nurNische){
   const inst = modell.clone(); inst.userData.klon = true;
   inst.scale.setScalar(hoehe);
   inst.rotation.y = richtung > 0 ? 0 : Math.PI;      // Modell-Fassade zeigt bei 0 nach +z
   const wB = modell.userData.breite * hoehe, tB = modell.userData.tiefe * hoehe;
   const v = (modell.userData.vorsprung || 0) * hoehe;
-  const x0 = xFront + v + 0.1;
+  const x0 = xFront + v + 0.34;      // hinter das Glas (0,23 m tief), sonst steht die Seitenwand des Klons in den Schaufenstern des ersten Hauses
   // 0,42 statt 0,1: Fenster- und Schaufensterglas liegen 0,23 m hinter der Wand. Mit
   // nur 10 cm Abstand lag das Glas hinter der Seitenwand des ersten Hauses, man sah
   // Markise und Rahmen vor einer Mauer. Die 42 cm Versatz lesen sich als Eckkante.
@@ -4782,11 +4935,11 @@ function ampelnSteuern(dt){
       const vorLinie = S.z - zP;
       if(ph === 'rot' && vorLinie > 0 && vorLinie < 35 && S.speed < 2.6 && !k.spieler.gewartet){
         k.spieler.gewartet = true; addXP(15);
-        showToast('Vorbildlich.', 'An der Ampel gewartet · +15 XP');
+        showToast('Vorbildlich.', 'An der Ampel gewartet', {rang:2});
       }
       if(vorLinie < 0 && !k.spieler.passiert){
         k.spieler.passiert = true;
-        if((ph === 'rot' || ph === 'rotgelb') && !k.spieler.gewartet) showToast('Über Rot!', 'Vorsicht, Querverkehr.');
+        if((ph === 'rot' || ph === 'rotgelb') && !k.spieler.gewartet) showToast('Über Rot!', 'Vorsicht, Querverkehr.', {ikone:'achtung', ton:'glas', rang:3});
       }
     }
   }
@@ -4801,7 +4954,7 @@ function abbiegerSteuern(dt){
     if(abbieger.length >= 4 || !carTemplates.length) continue;
     if(abbieger.some(function(a){ return a.k === k; })) continue;
     const s = k.seiten[(Math.random() * k.seiten.length) | 0];
-    const g = makeCar();
+    const g = makeCar(true);
     const half = g.userData.halb || {x: 1.15, z: 2.4};
     const R = s > 0 ? 3.8 : 6.4;                       // rechts eng, links weit
     const ziel = 1.7, zSpur = zc - s * 1.75;          // beide Seiten biegen in unsere Spur ein
@@ -4823,6 +4976,7 @@ function abbiegerSteuern(dt){
       const seite = a.s > 0 ? li.blinkR : li.blinkL;
       seite.opacity = blinkAn ? 1 : 0;
       li.brems.opacity = (a.phase === 'warten' || (a.phase === 'zufahrt' && a.v < 3)) ? 1 : 0;
+      lampenSparen(li);
     }
     if(a.zc > S.z + 40){ scene.remove(a.g); abbieger.splice(i, 1); continue; }
     if(a.phase === 'zufahrt'){
@@ -4902,9 +5056,9 @@ function vorbeifahrt(c){
   if(rel < 3) return;
   const k = Math.min(1, rel / 32) * Math.min(1, 1.15 - luft / 2.4);
   // 18.11.2026 etwa 40 % zurückgenommen (Paul: „Effekt beim Überholen etwas reduzieren")
-  S.kamStoss = (S.kamStoss || 0) - Math.sign(c.g.position.x - S.x) * 0.19 * k;
+  S.kamXV = (S.kamXV || 0) - Math.sign(c.g.position.x - S.x) * 1.1 * k;      // Luftstoß schiebt die Kamerafeder an, statt sie zu versetzen
   S.windStoss = Math.max(S.windStoss || 0, 0.36 * k);
-  S.fovStoss = (S.fovStoss || 0) + 2.0 * k;
+  S.fovStoss = (S.fovStoss || 0) + 0.8 * k;
   shake(0.035 + 0.09 * k, 0.18);
   // Hörbar vorbei: Rausch-Sweep auf der Seite des Autos, knapp und Gegenverkehr lauter
   const seite = Math.sign(c.g.position.x - S.x);
@@ -4916,7 +5070,7 @@ function vorbeifahrt(c){
     addXP(gegen ? 20 : 12); chargeTurbo(gegen ? 10 : 6); bonusMeter(m);
     rumble(90, 0.55, 0.3);
     const jetzt = performance.now();
-    if(jetzt - knappZuletzt > 1400){ knappZuletzt = jetzt; showToast('Knapp vorbei!', '+' + m + ' m' + (gegen ? ' · Gegenverkehr' : '')); }
+    if(jetzt - knappZuletzt > 1400){ knappZuletzt = jetzt; showToast('Knapp vorbei'); }
   }
 }
 // Windschatten: dicht hinter einem Auto in seiner Spur lädt der Turbo; wer nach
@@ -4936,7 +5090,7 @@ function windschattenPruefen(dt){
     if((S.windschatten || 0) > 0.6 && S.speed > 6){
       S.schub = {t: 1.8, mult: 1.2};
       S.fovStoss = (S.fovStoss || 0) + 6; S.windStoss = 1; shake(0.12, 0.25);
-      showToast('Windschatten-Schub!', '+20 % Tempo');
+      showToast('Schub!', 'Aus dem Windschatten', {ikone:'wind', rang:2, dauer:1200});
     }
     S.windschatten = 0;
   }
@@ -4971,8 +5125,8 @@ function mitteWaechter(dt){
   const kandidaten = cars.filter(function(c){
     if(c.ausparken || c.schlenker || c.half.x >= 1.1) return false;
     const vor = S.z - c.g.position.z;
-    if((c.dir || -1) > 0) return vor > Math.max(70, vF * 2.6) && vor < 260 && Math.abs(c.lane) > 1.3;
-    return vor > Math.max(35, vF * 1.6) && vor < 140 && Math.abs(c.lane) > 1.3;
+    if((c.dir || -1) > 0) return vor > Math.max(70, vF * 2.6) && vor < 260 && Math.abs(c.lane) > 1.3 && c.half.x < 1.1;
+    return vor > Math.max(35, vF * 1.6) && vor < 140 && Math.abs(c.lane) > 1.3 && c.half.x < 1.1;
   });
   kandidaten.sort(function(a, b){ return (b.dir || -1) - (a.dir || -1); });
   const c = kandidaten[0];
@@ -5011,7 +5165,7 @@ function vollbremsung(){
 }
 function schlenker(){
   const c = cars.find(function(c){ const vor = S.z - c.g.position.z;
-    return (c.dir || -1) > 0 && !c.schlenker && vor > 70 && vor < 160; });
+    return (c.dir || -1) > 0 && !c.schlenker && vor > 70 && vor < 160 && c.half.x < 1.1; });
   if(!c) return false;
   c.schlenker = {t: 0, dauer: 1.8 + Math.random() * 1.0, spitze: -0.1 - Math.random() * 0.5};
   return true;
@@ -5029,7 +5183,57 @@ function fussgaengerSprint(){
 }
 function abbiegerLeeren(){ for(const a of abbieger) scene.remove(a.g); abbieger.length = 0; }
 
-function decorateChunk(ch){
+// ---------- Straßenteile bündeln (28.12.2026) ----------
+// Striche, Borde, Poller, Masten: hunderte Kleinteile mit je 2–40 Dreiecken, jedes ein eigener
+// Zeichenbefehl. Auf dem Handy bremst genau das. Gleiches Material + gleicher Abschnitt = ein Netz.
+// Angefasst werden nur namenlose Grundkörper ohne userData (die bewegt oder schaltet niemand).
+const BUENDEL_FORM = /^(Plane|Box|Cylinder|Sphere|Cone|Circle)Geometry$/;
+function buendelLoesen(ch){
+  for(const m of ch.buendel || []){ ch.group.remove(m); m.geometry.dispose(); }
+  for(const o of ch.gebuendelt || []) o.visible = true;
+  ch.buendel = []; ch.gebuendelt = [];
+}
+function buendeln(ch){
+  if(!REALISMUS || /buendel=0/.test(location.search)) return;
+  const topf = new Map();
+  (function sammle(eltern, mat){
+    for(const o of eltern.children){
+      if(!o.visible || o.name || Object.keys(o.userData).length) continue;
+      o.updateMatrix();
+      const w = mat ? new THREE.Matrix4().multiplyMatrices(mat, o.matrix) : o.matrix.clone();
+      if(o.type === 'Group'){ sammle(o, w); continue; }
+      if(o.type !== 'Mesh' || o.children.length || Array.isArray(o.material) || o.material.transparent) continue;
+      if(!BUENDEL_FORM.test(o.geometry.type) || o.customDepthMaterial || w.determinant() <= 0) continue;
+      const k = o.material.uuid + '|' + o.castShadow + o.receiveShadow + o.renderOrder;
+      if(!topf.has(k)) topf.set(k, []);
+      topf.get(k).push([o, w]);
+    }
+  })(ch.group, null);
+  for(const liste of topf.values()){
+    if(liste.length < 2) continue;
+    let nv = 0, ni = 0;
+    for(const [o] of liste){ nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let v = 0, i = 0;
+    for(const [o, w] of liste){
+      const g = o.geometry.clone().applyMatrix4(w), a = g.attributes, ix = g.index.array;
+      pos.set(a.position.array, v * 3); nor.set(a.normal.array, v * 3); uv.set(a.uv.array, v * 2);
+      for(let k = 0; k < ix.length; k++) idx[i++] = ix[k] + v;
+      v += a.position.count; o.visible = false; ch.gebuendelt.push(o);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const v0 = liste[0][0], m = new THREE.Mesh(geo, v0.material);
+    m.castShadow = v0.castShadow; m.receiveShadow = v0.receiveShadow; m.renderOrder = v0.renderOrder;
+    m.name = 'buendel'; ch.group.add(m); ch.buendel.push(m);
+  }
+}
+function decorateChunk(ch){ buendelLoesen(ch); abschnittAufbauen(ch); buendeln(ch); }
+function abschnittAufbauen(ch){
   // clear old deco
   for(const d of ch.deco){ ch.group.remove(d); entsorge(d); }
   ch.deco.length = 0;
@@ -5268,7 +5472,7 @@ function decorateChunk(ch){
   if(typeof carTemplates !== 'undefined' && carTemplates.length){
     for(const side of [-1, 1]){
       if(Math.random() > 0.45) continue;
-      const pc = makeCar();
+      const pc = makeCar(true);
       const zl = -CFG.chunkLen/2 + 4 + Math.random() * (CFG.chunkLen - 8);
       if(!freiAufSeite(ch, side, zl, 4) || (side > 0 && zoneBei(ch.group.position.z + zl, 10))){ scene.remove(pc); continue; }
       const half = pc.userData.halb || {x: 1.0, z: 2.2};
@@ -5478,10 +5682,26 @@ function strassenTexturen(){
   });
   granit.wrapS = THREE.RepeatWrapping; granit.repeat.set(CFG.chunkLen / 4, 1);
   // Abgefahrene Markierung: Weiß mit ausgebrochenen Stellen
-  const abrieb = mach(32, 256, function(g, w, h){
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    for(let i = 0; i < 700; i++){ g.fillStyle = 'rgba(80,80,80,' + (0.2 + Math.random() * 0.6) + ')';
-      g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  // (28.12.2026: feiner — vorher 32 px breit, auf dem Zebrastreifen sah man die Klötze)
+  const abrieb = mach(128, 512, function(g, w, h){
+    g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h);
+    for(let i = 0; i < 26; i++){                                    // matte, abgefahrene Stellen
+      const x = Math.random() * w, y = Math.random() * h, r = 14 + Math.random() * 46;
+      const v = g.createRadialGradient(x, y, 0, x, y, r);
+      v.addColorStop(0, 'rgba(96,95,93,' + (0.12 + Math.random() * 0.2) + ')'); v.addColorStop(1, 'rgba(96,95,93,0)');
+      g.fillStyle = v; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for(let i = 0; i < 5200; i++){                                  // Asphaltkorn scheint durch
+      g.fillStyle = 'rgba(72,72,72,' + (0.08 + Math.random() * 0.34) + ')';
+      const k = 0.6 + Math.random() * 1.3; g.fillRect(Math.random() * w, Math.random() * h, k, k * 1.4);
+    }
+    g.lineWidth = 0.8;
+    for(let i = 0; i < 9; i++){                                     // feine Risse
+      let x = Math.random() * w, y = Math.random() * h; g.strokeStyle = 'rgba(60,60,60,0.4)';
+      g.beginPath(); g.moveTo(x, y);
+      for(let k = 0; k < 7; k++){ x += (Math.random() - 0.5) * 26; y += Math.random() * 16; g.lineTo(x, y); }
+      g.stroke();
+    }
   });
   const flach = function(map, extra){
     return new THREE.MeshStandardMaterial(Object.assign({map: map, roughness: 0.9, metalness: 0,
@@ -5799,6 +6019,14 @@ function putzShader(mat){
 }
 function innenraeumeEinsetzen(root){
   if(!REALISMUS) return;
+  // Die Lade-Diät hat das Material „Klinker“ mit „Haus“ zusammengelegt (gleiche Werte). Das zweite Haus-Netz ist das Ziegelmauerwerk
+  // und braucht ein eigenes Material, sonst bekommt es Putz. Vor allem anderen, solange noch kein Shader-Zusatz am Material hängt.
+  const hausNetze = [];
+  root.traverse(function(o){ if(o.isMesh && o.material && /^Haus(\.|$)/.test(o.material.name || '')) hausNetze.push(o); });
+  if(hausNetze.length > 1 && hausNetze[1].material === hausNetze[0].material){
+    const alt = hausNetze[1].material, neu = alt.clone();
+    neu.name = 'Klinker'; neu.onBeforeCompile = alt.onBeforeCompile; hausNetze[1].material = neu;
+  }
   root.traverse(function(o){
     if(!o.isMesh || !o.material) return;
     const name = (o.material.name || '').split('.')[0];
@@ -5809,11 +6037,11 @@ function innenraeumeEinsetzen(root){
         'diffuseColor.rgb *= mix(1.0, foS * foT, 0.5) * mix(0.62, 1.0, smoothstep(0.0, 1.5, vFoP.y)) * vec3(1.0, 0.985, 0.955);';
       const M_ = name === 'Klinker' ? 1.15 : 2.2;
       fotoStoff(o.material, {name: name === 'Klinker' ? 'klinker' : 'putz', wand: true, meter: M_, relief: name === 'Klinker' ? 1.3 : 1.0, kennung: name,
-        farbe: schmutz.replace(/MM/g, M_.toFixed(2)) + (name === 'Klinker' ? 'diffuseColor.rgb = foL * 2.1 * foto / vec3(0.258, 0.126, 0.074) * vec3(0.36, 0.17, 0.115) * (0.6 + 0.4 * foS);' : 'diffuseColor.rgb *= foto / 0.36;')});
+        farbe: schmutz.replace(/MM/g, M_.toFixed(2)) + (name === 'Klinker' ? 'diffuseColor.rgb = (0.45 + foL * 1.25) * foto / vec3(0.258, 0.126, 0.074) * vec3(0.36, 0.17, 0.115) * (0.6 + 0.4 * foS);' : 'diffuseColor.rgb *= foto / 0.36;')});
       return;
     }
-    if(MOBIL && (name === 'glas' || name === 'glas2' || name === 'glas_an' || name === 'ladenglas')){ fensterNacht(o.material, name === 'ladenglas'); return; }
-    if(MOBIL && name !== 'Klinker') return;          // Handy: nur das Ziegelmuster, keine Innenräume, kein Putzkorn
+    if(MOBIL && !REAL && (name === 'glas' || name === 'glas2' || name === 'glas_an' || name === 'ladenglas')){ fensterNacht(o.material, name === 'ladenglas'); return; }
+    if(MOBIL && !REAL && name !== 'Klinker') return;   // Innenräume brauchen keine Textur, nur etwas Rechnung: jetzt auch am Handy
     if(name === 'glas' || name === 'glas2' || name === 'glas_an') innenraumGlas(o.material, false);
     else if(name === 'ladenglas') innenraumGlas(o.material, true);
     else if(name === 'Klinker') klinkerShader(o.material);
@@ -6453,7 +6681,7 @@ function requisitenAusduennen(){
   }
   for(const p of propListe){
     const dz = Math.abs(p.getWorldPosition(_propV).z - S.z);
-    p.visible = dz < (p.userData.propWeit || 120);
+    p.visible = dz < (p.userData.propWeit || 120) * (window.gkSparsam ? 0.55 : 1);
   }
   // Ganze Abschnitte abschalten. Die Kamera schaut eine gerade Straße hinunter,
   // da liegen fast alle 14 Abschnitte im Sichtkegel — die Häuser allein sind
@@ -6681,12 +6909,22 @@ function kontaktSchatten(b, l, staerke){
 // Laenge — vorher wurde jedes Auto auf 4,1 m gezogen.
 // Meshy-Autos aus Pauls Downloads (01.11.2026) statt der Blender-Kisten: Käfer,
 // VW-Bus, Kombi, Fastback, Cabrio, SUV. Viertes Feld ist die echte Länge.
-[[null,'assets/getkong-mcar1r.glb',true,4.08],    // Käfer beige
- [null,'assets/getkong-mcar2r.glb',true,4.30],    // VW-Bus mint/weiß
+// 30.12.2026: Käfer, Bus, Fastback und Cabrio neu, aus sehr feinen Originalen gebacken (je ~10–13k Dreiecke, eine Datei für alle).
+[[null,'assets/getkong-kaefer.glb',false,4.08],
+ [null,'assets/getkong-bus.glb',false,4.45],       // Dach cremeweiß, unten Wagenfarbe
  [null,'assets/getkong-kombir.glb',true,4.70],    // Kombi, Details aus dem 444k-Original gebacken (blender/auto_backen.py); eine Datei für Desktop und Handy
- [null,'assets/getkong-mcar4r.glb',true,4.40],    // Fastback rot
- [null,'assets/getkong-mcar5r.glb',true,3.95],    // Cabrio pink
- [null,'assets/getkong-suv.glb',true,4.55]].forEach(function(pair){
+ [null,'assets/getkong-fastback.glb',false,4.45],
+ [null,'assets/getkong-cabrio.glb',false,3.95],
+ [null,'assets/getkong-suv.glb',true,4.55]].forEach(autoLaden);
+// 30.12.2026: Taxi, Lieferwagen, Stadtbus und Motorroller mit Fahrer. Sie kommen erst nach dem Start dazu, damit der
+// erste Aufbau nicht länger dauert — keiner von ihnen steht schon beim Losfahren am Straßenrand.
+addEventListener('load', function(){ setTimeout(function(){
+  [[null,'assets/getkong-taxi.glb',false,4.74,true],
+   [null,'assets/getkong-lieferwagen.glb',false,5.0,true],
+   [null,'assets/getkong-stadtbus.glb',false,9.0,true],
+   [null,'assets/getkong-rollerfahrer.glb',false,1.77,true]].forEach(autoLaden);
+}, 2500); });
+function autoLaden(pair){
   loadGLB(pair[0], handyLOD(pair[1]), function(gltf){
     const m = gltf.scene;
     const achsen = autoRaeder(m, pair[1]);
@@ -6706,18 +6944,32 @@ function kontaktSchatten(b, l, staerke){
     // Normalfall unsichtbar. Je Exemplar bekommen sie eigene Materialien (makeCar).
     const hoeheL = Math.min(0.95, Math.max(0.62, kiste.max.y * 0.42));
     const heckZ = kiste.max.z + 0.015, frontZ = kiste.min.z - 0.015, bx = mass.x / 2 - 0.3;
+    // Breite der Karosserie am Heck auf Lampenhöhe: beim VW-Bus zählen sonst die Spiegel mit
+    // und die Bremslichter ragten seitlich über das Blech hinaus
+    let heckX = 0; const hv = new THREE.Vector3();
+    m.traverse(function(o){
+      if(!o.isMesh) return; const pa = o.geometry.attributes.position;
+      for(let i = 0; i < pa.count; i++){
+        hv.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+        if(hv.z > kiste.max.z - 0.45 && Math.abs(hv.y - hoeheL) < 0.16) heckX = Math.max(heckX, Math.abs(hv.x));
+      }
+    });
+    const bxH = heckX > 0.4 ? Math.min(bx, heckX - 0.27) : bx;
+    const schmal = mass.x < 1.1;                              // Motorroller: ein Rücklicht in der Mitte
     const lampe = function(name, w, h, x, z, dreh){
+      if(schmal){ w *= 0.5; x = name === 'bremse' ? x * 0.4 : Math.sign(x) * 0.17; }
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, toneMapped: false, depthWrite: false}));
       m.name = name; m.position.set(x, hoeheL - AUFBAU_Y, z); if(dreh) m.rotation.y = Math.PI; m.renderOrder = 3; aufbau.add(m); return m;
     };
     for(const sx of [-1, 1]){
-      lampe('bremse', 0.26, 0.11, sx * bx, heckZ, false);
-      lampe(sx < 0 ? 'blinkL' : 'blinkR', 0.13, 0.08, sx * (bx + 0.12), heckZ, false);
-      lampe(sx < 0 ? 'blinkL' : 'blinkR', 0.13, 0.08, sx * (bx + 0.12), frontZ, true);
+      lampe('bremse', 0.26, 0.11, sx * bxH, heckZ, false);
+      lampe(sx < 0 ? 'blinkL' : 'blinkR', 0.13, 0.08, sx * (bxH + 0.12), heckZ, false);
+      lampe(sx < 0 ? 'blinkL' : 'blinkR', 0.13, 0.08, sx * (bxH + 0.12), frontZ, true);
     }
     if(REALISMUS) wrap.add(kontaktSchatten(mass.x * 1.35, mass.z * 1.15, 0.6));
     autoNachtTeile(wrap, bx, hoeheL, frontZ, heckZ, mass);
     carTemplates.push(wrap);
+    if(pair[4]) return;                                       // Nachzügler: Straße steht schon, nichts neu dekorieren
     // Die Abschnitte stehen längst — einmal neu dekorieren, damit die
     // Parkplätze Modelle bekommen statt der Notfall-Kisten. Verzögert, weil
     // ein Modell aus dem Cache zurückkommen kann, bevor es die Abschnitte gibt.
@@ -6731,7 +6983,7 @@ function kontaktSchatten(b, l, staerke){
       }catch(e){}
     }, 0);
   });
-});
+}
 // Fußgänger sind ab jetzt die eigenen Charaktere — Kundin, Doktor und die anderen.
 // Sie kommen in T-Pose, deshalb bekommt jeder eine ruhige Standhaltung.
 // Fußgänger: die animierten Dateien, nicht die statischen. Jede bringt einen
@@ -7278,7 +7530,9 @@ function autoLackieren(klon, tpl){
   // Der silbergraue Kombi hat kaum Lackfläche in der Textur (9 % gesättigt) —
   // umgefärbt würden nur Rücklichter und Aufkleber. Er bleibt silber.
   if(tpl && /mcar3/.test(tpl.userData.datei || '')) return;
-  const idx = (Math.random() * LACK.length) | 0;
+  // Taxi bleibt elfenbein, der Bus rot-weiß; Lieferwagen sind meistens weiß
+  const datei = (tpl && tpl.userData.datei) || '';
+  const idx = /taxi|stadtbus/.test(datei) || (/lieferwagen/.test(datei) && Math.random() < 0.65) ? 0 : (Math.random() * LACK.length) | 0;
   klon.traverse(function(o){
     if(!o.isMesh || !o.material || !o.material.map || o.userData.kontakt) return;
     if(!o.material.isMeshStandardMaterial) return;
@@ -7317,7 +7571,7 @@ const RAD_MAT = (function(){
   const t = new THREE.DataTexture(new Uint8Array([0, 235, 0, 255,  0, 82, 205, 255]), 2, 1, THREE.RGBAFormat); t.needsUpdate = true;   // links Gummi, rechts Metall
   return new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, metalness: 1, roughnessMap: t, metalnessMap: t, side: THREE.DoubleSide});
 })();
-const FELGEN = {'mcar1r': 'kappe', 'mcar2r': 'kappe', 'kombir': 'stahl', 'mcar4r': 'stahl', 'mcar5r': 'speiche5', 'suv': 'speiche10'};
+const FELGEN = {'kaefer': 'kappe', 'bus': 'kappe', 'kombir': 'stahl', 'fastback': 'speiche5', 'cabrio': 'stahl', 'suv': 'speiche10', 'taxi': 'kappe', 'lieferwagen': 'stahl', 'stadtbus': 'stahl'};
 function radGeo(r, b, stil){
   const seg = MOBIL ? 20 : 30, pos = [], nor = [], col = [], uv = [];
   const dazu = function(g, farbe, metall, mat){
@@ -7382,7 +7636,7 @@ function autoRaeder(m, datei){
 }
 const DACH_GEO = {kugel: new THREE.SphereGeometry(1, 16, 8), quader: new THREE.BoxGeometry(1, 1, 1)};
 function dachLast(klon, tpl){
-  if(/mcar5/.test(tpl.userData.datei || '')) return;         // Cabrio hat kein Dach
+  if(/cabrio|taxi|stadtbus|rollerfahrer|lieferwagen/.test(tpl.userData.datei || '')) return;   // kein Dach, Schild auf dem Dach oder zu hoch
   if(Math.random() > 0.3) return;
   const d = dachMitte(tpl), y = (tpl.userData.roof || 1.4) + 0.02;
   const last = new THREE.Group(); last.position.set(d.x, y, d.z);
@@ -7410,7 +7664,17 @@ function dachLast(klon, tpl){
   last.traverse(function(o){ if(o.isMesh){ o.castShadow = !MOBIL; o.receiveShadow = true; } });
   last.position.y -= AUFBAU_Y; (klon.getObjectByName('aufbau') || klon).add(last);
 }
-function makeCar(){
+// Wie oft welches Modell fährt. Bus und Roller parken nicht und biegen nicht ab, große Wagen sind seltener.
+const AUTO_ANTEIL = {taxi: 1.1, lieferwagen: 0.7, stadtbus: 0.4, rollerfahrer: 0.7, suv: 0.7};
+function autoWahl(nurPkw){
+  const art = function(q){ return ((q.userData.datei || '').match(/getkong-([a-z0-9]+)/) || [])[1]; };
+  const L = carTemplates.filter(function(q){ return !nurPkw || !/^(stadtbus|rollerfahrer)$/.test(art(q)); });
+  const g = L.map(function(q){ const w = AUTO_ANTEIL[art(q)]; return w === undefined ? 1 : w; });
+  let r = Math.random() * g.reduce(function(a, b){ return a + b; }, 0);
+  for(let i = 0; i < L.length; i++){ r -= g[i]; if(r <= 0) return L[i]; }
+  return L[L.length - 1] || null;
+}
+function makeCar(nurPkw){
   // Die Fototextur-Boxen sind im Low-Poly-Stil aus: Fotolack neben Farbflächen
   // liest sich als Fremdkörper. Es greifen die GLB-Modelle und der Primitivbau.
   if(false && carSprites.length){
@@ -7427,7 +7691,7 @@ function makeCar(){
   // Es fahren ausschliesslich die sechs gelieferten Modelle. Der GETKONG-Van
   // ist raus — er wird nicht mehr geladen.
   const autos = Array.isArray(carTemplates) ? carTemplates : [];
-  let tpl = autos.length ? autos[(Math.random()*autos.length)|0] : null;
+  let tpl = autos.length ? autoWahl(nurPkw) : null;
   if(tpl){
     const klon = tpl.clone();
     klon.userData.klon = true;
@@ -7938,7 +8202,7 @@ function spassUpdate(dt){
         if(!s.highFive && s._dz !== undefined && Math.sign(dz) !== Math.sign(s._dz) && dx < 5.2){
           s.highFive = true;
           addXP(8); glitzerBurst(g.position.x, 1.9, g.position.z, MOBIL ? 14 : 26, 2.4, 1.3, false);
-          spassToast('Brokkoli-High-Five!', '+8 XP');
+          spassToast('High Five!');
         }
         if(dz > 6){ s.zustand = 'geh'; }
       }
@@ -7950,7 +8214,7 @@ function spassUpdate(dt){
         for(const tb of s.tauben){
           tb.vx = s.side * (0.8 + Math.random() * 2.2); tb.vy = 2.6 + Math.random() * 2.4; tb.vz = (Math.random() - 0.7) * 3;
         }
-        if(Math.abs(S.x) > CFG.roadHalf - 0.2) spassToast('Tauben-Alarm!', 'Gurr gurr');
+        if(Math.abs(S.x) > CFG.roadHalf - 0.2) spassToast('Tauben-Alarm!');
       }
       for(const tb of s.tauben){
         tb.w += dt;
@@ -7999,7 +8263,7 @@ function spassUpdate(dt){
         if(platzt){ glitzerSetzen(p.x, p.y, p.z, 0, 0.4, 0, 0.5, 0.09, 1.2, 0); s.platzt = (s.platzt || 0) + 1; }
         if(platzt || b.alt > b.leben){ scene.remove(b.sp); b.sp.material.dispose(); s.blasen.splice(j, 1); }
       }
-      if(s.platzt >= 4 && !s.gemeldet){ s.gemeldet = true; spassToast('Blasen-Bad!', 'Plopp plopp plopp'); }
+      if(s.platzt >= 4 && !s.gemeldet){ s.gemeldet = true; spassToast('Blasen-Bad!'); }
     }
     if(dz > 30 || dz < -620){
       if(s.blasen) for(const b of s.blasen){ scene.remove(b.sp); b.sp.material.dispose(); }
@@ -8077,11 +8341,18 @@ let AC = null;
 // Klänge laufen ins Leere, ohne dass jede sfx-Funktion einzeln gefragt wird.
 const TON_AN = true;    // Ton an (Effekte + Musik)
 // Musik getrennt schaltbar: Effekte an, Musik aus (Paul, 01.11.2026).
+// Schalter im Pause-Blatt, bleibt auf dem Gerät gemerkt
+var tonStumm = false; try{ tonStumm = localStorage.getItem('gk_stumm') === '1'; }catch(e){}
+function tonSchalten(an){
+  tonStumm = !an;
+  try{ localStorage.setItem('gk_stumm', an ? '0' : '1'); }catch(e){}
+  if(AC) (an && TON_AN ? AC.resume() : AC.suspend()).catch(function(){});
+}
 const MUSIK_AN = true;   // Musik wieder an (Paul, 16.11.2026)
 function audio(){
   if(!AC){
     AC = new (window.AudioContext||window.webkitAudioContext)();
-    if(!TON_AN) AC.suspend().catch(function(){});
+    if(!TON_AN || tonStumm) AC.suspend().catch(function(){});
   }
   return AC;
 }
@@ -8093,7 +8364,7 @@ function audio(){
 (function(){
   const wecken = function(){
     try{
-      if(!TON_AN){ tonHinweis(); return; }
+      if(!TON_AN || tonStumm){ tonHinweis(); return; }
       const ac = audio();
       if(ac.state === 'suspended') ac.resume().then(tonHinweis).catch(function(){});
       else tonHinweis();
@@ -8110,7 +8381,7 @@ function tonHinweis(){
   const h = document.getElementById('tonHinweis');
   if(!h) return;
   let schlaeft = false;
-  try{ schlaeft = TON_AN && AC && AC.state === 'suspended'; }catch(e){}
+  try{ schlaeft = TON_AN && !tonStumm && AC && AC.state === 'suspended'; }catch(e){}
   h.hidden = !schlaeft;
 }
 function tone(f, t0, dur, type='sine', vol=0.18){
@@ -8515,13 +8786,303 @@ function updateAmbience(){
 
 // ---------- UI refs ----------
 const el = id => document.getElementById(id);
+const TOUCH = document.documentElement.classList.contains('touch');   // Daumensteuerung sichtbar
 const ui = {
-  hud: el('hud'), dist: el('dist'), score: el('score'), hudDel: el('hudDel'),
-  hudname: el('hudname'), lvl: el('lvl'), speedbar: el('speedbar'),
-  toast: el('toast'), hint: el('hint'), menu: el('menu'), over: el('over'),
+  hud: el('hud'), menu: el('menu'), over: el('over'),
   finalDist: el('finalDist'), finalDel: el('finalDel'), overQuip: el('overQuip'), overTitle: el('overTitle'),
   touchui: el('touchui'),
 };
+// ===================== Spiel-Oberfläche „Klingelschild" =====================
+// Alles, was sich bewegt, hängt an Federn: sie starten immer beim sichtbaren Wert,
+// behalten ihr Tempo und lassen sich jederzeit umlenken. Zwei Werte je Feder:
+// Antwort (Sekunden bis etwa am Ziel) und Dämpfung (1 = kein Überschwingen).
+const RUHIG = matchMedia('(prefers-reduced-motion: reduce)');
+function Feder(antwort, daempfung, x){
+  this.w = 2 * Math.PI / antwort; this.d = daempfung; this.x = this.ziel = x || 0; this.v = 0;
+}
+Feder.prototype.schritt = function(dt){          // true, solange sie sich bewegt
+  if(this.x === this.ziel && this.v === 0) return false;
+  const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+  for(let i = 0; i < n; i++){
+    this.v += (this.w * this.w * (this.ziel - this.x) - 2 * this.d * this.w * this.v) * h;
+    this.x += this.v * h;
+  }
+  if(Math.abs(this.ziel - this.x) < 0.002 && Math.abs(this.v) < 0.02){ this.x = this.ziel; this.v = 0; }
+  return true;
+};
+function setzText(id, t){ const e = el(id); if(e._t !== t){ e._t = t; e.textContent = t; } }
+
+const IKONEN = {
+  klingel:'M6 16v-5a6 6 0 0 1 12 0v5l1.6 2.2H4.4zM10 21.4h4',
+  blitz:'M13 3 5 14h6l-1 7 8-11h-6z',
+  fahne:'M6 21V4M6 5h12l-3 4 3 4H6',
+  hoch:'M6 13l6-6 6 6M6 19l6-6 6 6',
+  ziel:'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v5M12 17v5M2 12h5M17 12h5',
+  achtung:'M12 4 2.8 20h18.4zM12 10v4.6M12 17.3v.1',
+  mond:'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
+  haken:'M5 12.5l4.6 4.6L19 7.5',
+  wind:'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7'
+};
+const zunge = { akt: null, warte: [], lage: null, lageBis: 0, gezeigt: null, f: new Feder(0.36, 0.8, 0) };
+const platte = { f: new Feder(0.32, 0.55, 1) };
+const zeile = { text: '', plus: '', bis: 0, summe: 0, name: '' };
+
+// Meldungen haben einen Rang. 1 = Kleinigkeit: steht nur kurz in der Zeile unter den
+// Metern. Ab 2 fährt die Zunge aus. Höherer Rang verdrängt niedrigeren, wichtige
+// Meldungen gehen dabei nicht verloren, sondern kommen danach.
+function showToast(titel, sub, o){
+  if(S.tut || demo) return;                      // in der Vorführung spricht die Vorführung
+  o = o || {};
+  const m = { titel: titel, sub: sub || '', ikone: o.ikone || 'haken', rang: o.rang || 1,
+              ton: o.ton || 'lime', serie: o.serie || 0, dauer: o.dauer || 1700, seit: 0, frist: performance.now() + 4500 };
+  const t = performance.now();
+  if(m.rang === 1){ zeile.name = titel; zeile.bis = Math.max(zeile.bis, t + 1400); platte.f.v += 1.2; return; }
+  const a = zunge.akt;
+  if(a && a.rang > m.rang){ zungeAnstellen(m); return; }
+  if(a && t - a.seit < 700) zungeAnstellen(a);
+  zungeStarten(m);
+}
+function zungeAnstellen(m){
+  if(zunge.warte.length < 2) zunge.warte.push(m);
+}
+function zungeStarten(m){ m.seit = performance.now(); zunge.akt = m; }
+function zungeLeeren(){ zunge.akt = null; zunge.warte.length = 0; zunge.lage = null; zeile.bis = 0; zeile.summe = 0; }
+// Bonusmeter laufen in einer Zeile zusammen: drei Brokkoli in Folge = „+75 m"
+function zeilePlus(m){
+  const t = performance.now();
+  if(t > zeile.bis){ zeile.summe = 0; zeile.name = ''; }
+  zeile.summe += m; zeile.bis = t + 1400;
+  platte.f.v += Math.min(2.6, 0.7 + m / 70);
+}
+
+// Was gerade gilt (kein Ereignis, sondern ein Zustand): Lieferzone, Kanone, Windschatten
+function lageErmitteln(){
+  if(S.mode !== 'play' || demo || S.tut) return null;
+  if(S.autoFire) return { key:'kanone', titel:'Kanone', sub:'Feuert von allein', ikone:'ziel', ton:'glas',
+                          anteil: S.autoFire.t / CFG.cannonDur };
+  if(!S.leap && !S.pendingLeap){
+    if(S.onCurb){
+      const c = activeCurb();
+      if(c && !c.used) return { key:'jetzt', titel:'Jetzt klingeln!', ikone:'klingel', ton:'lime', laeutet:true,
+        sub: gpAktiv ? 'A drücken' : TOUCH ? 'Rechter Daumen' : 'Leertaste' };
+    } else if(S.deliveries < 3){                 // erklären, bis es sitzt — danach schweigen
+      for(const c of S.curbs){
+        const bis = S.z - c.zStart;
+        if(c.used || S.z < c.zEnd || bis > 90) continue;
+        return { key:'zone', titel:'Lieferzone rechts', sub:'Auf den grünen Streifen', ikone:'klingel', ton:'glas',
+                 anteil: Math.max(0, Math.min(1, 1 - bis / 90)) };
+      }
+    }
+  }
+  if((S.windschatten || 0) > 0.6) return { key:'wind', titel:'Windschatten', sub:'Ausscheren gibt Schub', ikone:'wind', ton:'glas' };
+  return null;
+}
+function zungeZeichnen(o){
+  if(zunge.gezeigt === o) return;
+  const vor = zunge.gezeigt; zunge.gezeigt = o;
+  if(vor && vor.key && vor.key === o.key) return;
+  const z = el('klZunge');
+  setzText('klTitel', o.titel); setzText('klSub', o.sub);
+  el('klIcon').setAttribute('d', IKONEN[o.ikone]);
+  z.classList.toggle('lime', o.ton === 'lime');
+  z.classList.toggle('balken', o.anteil !== undefined);
+  z.classList.toggle('serie', !!o.serie);
+  if(o.serie){ const p = el('klSerie').children; for(let i = 0; i < 3; i++) p[i].className = i < o.serie ? 'an' : ''; }
+  z.classList.remove('laeutet');
+  if(o.ikone === 'klingel' && o.ton === 'lime'){ void z.offsetWidth; z.classList.add('laeutet'); }
+  if(vor && zunge.f.x > 0.6){ zunge.f.x = 0.62; zunge.f.v = 2; }     // Wechsel: kurz zurück, neu heraus
+}
+
+// ---------- Leben ----------
+function renderLives(container, uebrig){
+  if(!container) return;
+  let ic = container.querySelectorAll('.lifeIcon');
+  if(ic.length !== CFG.lives){
+    let html = '';
+    for(let i = 0; i < CFG.lives; i++) html += '<img class="lifeIcon" src="' + BROK_BILD + '" alt="">';
+    container.innerHTML = html + '<span class="lebenZahl"></span>';
+    ic = container.querySelectorAll('.lifeIcon');
+  }
+  // nur die Klasse wechseln, nicht neu bauen — sonst sieht man das Verschwinden nicht
+  for(let i = 0; i < ic.length; i++) ic[i].classList.toggle('weg', i >= uebrig);
+  container.querySelector('.lebenZahl').textContent = Math.max(0, uebrig);
+}
+function updateLivesHUD(){ renderLives(el('lives'), S.lives); el('lives').setAttribute('aria-label', S.lives + ' Leben'); }
+function blendeZeigen(id, an){
+  const b = el(id); clearTimeout(b._uhr);
+  if(an){ b.hidden = false; void b.offsetWidth; b.classList.add('an'); }
+  else { b.classList.remove('an'); b._uhr = setTimeout(function(){ b.hidden = true; }, 260); }
+}
+function hudWartet(an){ el('hud').classList.toggle('wartet', an); el('touchui').classList.toggle('wartet', an); }
+
+// ---------- Pause ----------
+// Der Zustand friert die Simulation ein (dt = 0), das Bild läuft weiter. Beim Weiterfahren
+// läuft die Zeit über knapp eine Sekunde wieder an, statt mit vollem Tempo loszureißen.
+var pausiert = false, pauseAnlauf = 1;
+const pz = { f: new Feder(0.34, 1, 0), zieht: null, sicher: 0 };
+function pauseUmschalten(an){
+  if(S.mode !== 'play' && !pausiert) return;
+  const neu = (an === undefined) ? !pausiert : !!an;
+  if(neu === pausiert) return;
+  pausiert = neu;
+  const box = el('pauseBox');
+  if(pausiert){
+    setzText('pzVersuch', 'Versuch ' + (CFG.lives - S.lives + 1) + ' von ' + CFG.lives);
+    setzText('pzMeter', Math.floor(S.score).toLocaleString('de-DE') + ' m');
+    setzText('pzLief', String(S.deliveries)); setzText('pzBrok', String(S.coins || 0));
+    el('pzTon').checked = !tonStumm;
+    pauseFrage(false);
+    if(stickZustand.id !== null) stickLos();
+    box.hidden = false; box.inert = false;
+    el('pauseSheet').scrollTop = 0;
+    el('pzWeiter').focus({preventScroll: true});
+  } else {
+    pauseAnlauf = 0; box.inert = true;           // Eingaben gehören sofort wieder dem Spiel
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  pz.f.ziel = pausiert ? 1 : 0;
+  try{ setMusicVol(pausiert ? 0.08 : 0.5); }catch(e){}
+}
+function pauseFrage(an){
+  clearTimeout(pz.sicher);
+  const b = el('pzEnde'); b.classList.toggle('sicher', an);
+  setzText('pzEnde', an ? 'Wirklich beenden?' : 'Runde beenden');
+  if(an) pz.sicher = setTimeout(function(){ pauseFrage(false); }, 3500);
+}
+(function(){
+  el('pauseBtn').addEventListener('click', function(){ pauseUmschalten(true); });
+  el('pzWeiter').addEventListener('click', function(){ pauseUmschalten(false); });
+  el('pauseGrund').addEventListener('click', function(){ pauseUmschalten(false); });
+  el('pzTon').addEventListener('change', function(e){ tonSchalten(e.target.checked); });
+  el('pzEnde').addEventListener('click', function(e){
+    if(!e.currentTarget.classList.contains('sicher')){ pauseFrage(true); return; }
+    pauseFrage(false); pauseUmschalten(false); pauseAnlauf = 1; schichtEnde();
+  });
+  // Blatt am Finger: folgt eins zu eins, gibt nach oben nur zäh nach und fährt weiter,
+  // wenn der Schwung es über die Hälfte trägt.
+  const sh = el('pauseSheet');
+  sh.addEventListener('pointerdown', function(e){
+    if(!pausiert || innerWidth > 560 || e.target.closest('button,label')) return;
+    try{ sh.setPointerCapture(e.pointerId); }catch(err){}
+    const h = sh.offsetHeight;
+    pz.zieht = { id: e.pointerId, y0: e.clientY - (1 - pz.f.x) * h, h: h, spur: [[e.timeStamp, e.clientY]] };
+  });
+  sh.addEventListener('pointermove', function(e){
+    const z = pz.zieht; if(!z || z.id !== e.pointerId) return;
+    let dy = e.clientY - z.y0;
+    if(dy < 0) dy = -(-dy * z.h * 0.55) / (z.h + 0.55 * -dy) * 0.35;
+    pz.f.x = 1 - dy / z.h; pz.f.v = 0;
+    z.spur.push([e.timeStamp, e.clientY]); if(z.spur.length > 5) z.spur.shift();
+  });
+  const los = function(e){
+    const z = pz.zieht; if(!z || z.id !== e.pointerId) return;
+    pz.zieht = null;
+    const a = z.spur[0], b = z.spur[z.spur.length - 1], ms = Math.max(1, b[0] - a[0]);
+    const v = e.timeStamp - b[0] > 90 ? 0 : (b[1] - a[1]) / ms * 1000;          // px/s beim Loslassen
+    const landet = (1 - pz.f.x) * z.h + v / 1000 * 0.99 / 0.01;                 // Schwung weitergedacht
+    pz.f.v = -v / z.h;
+    if(landet > z.h * 0.5) pauseUmschalten(false); else pz.f.ziel = 1;
+  };
+  sh.addEventListener('pointerup', los); sh.addEventListener('pointercancel', los);
+  // Anruf, App-Wechsel: das Spiel hält von selbst an
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && S.mode === 'play') pauseUmschalten(true); });
+  addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ e.preventDefault(); pauseUmschalten(); return; }
+    if(!pausiert || (e.key !== ' ' && e.key !== 'Enter')) return;
+    const f = document.activeElement;
+    if(f && (f.id === 'pzEnde' || f.id === 'pzTon')) return;    // die bedienen sich selbst
+    e.preventDefault(); pauseUmschalten(false);
+  });
+})();
+
+// ---------- Je Bild ----------
+// Läuft auf der echten Uhr, nicht auf der Spielzeit: auch in der Pause federt die Oberfläche.
+const uiZeit = { t: 0, tempo: 0, lernt: 0 };
+const knopfFeder = { x: new Feder(0.3, 0.72, 0), y: new Feder(0.3, 0.72, 0) };
+const sprungFeder = new Feder(0.28, 0.6, 1);
+function uiUpdate(){
+  const t = performance.now(), dt = Math.min(0.05, (t - (uiZeit.t || t)) / 1000); uiZeit.t = t;
+  const ruhig = RUHIG.matches;
+
+  // Pause-Blatt
+  if(!pz.zieht) pz.f.schritt(dt);
+  const box = el('pauseBox');
+  if(!box.hidden){
+    const p = pz.f.x, sh = el('pauseSheet');
+    el('pauseGrund').style.opacity = Math.max(0, Math.min(1, p));
+    if(ruhig){ sh.style.transform = 'none'; sh.style.opacity = Math.max(0, Math.min(1, p)); }
+    else if(innerWidth <= 560){ sh.style.transform = 'translateY(' + ((1 - p) * 100).toFixed(2) + '%)'; sh.style.opacity = 1; }
+    else { sh.style.transform = 'translateY(' + ((1 - p) * 22).toFixed(1) + 'px) scale(' + (0.94 + 0.06 * p).toFixed(4) + ')'; sh.style.opacity = Math.max(0, Math.min(1, p)); }
+    if(!pausiert && p < 0.01) box.hidden = true;
+  }
+  if(S.mode !== 'play' && S.mode !== 'crash') return;
+
+  // Zunge: Meldung vor Zustand
+  if(zunge.akt && t - zunge.akt.seit > zunge.akt.dauer) zunge.akt = null;
+  if(!zunge.akt){
+    while(zunge.warte.length){ const n = zunge.warte.shift(); if(n.frist > t){ zungeStarten(n); break; } }
+  }
+  const lage = lageErmitteln();
+  if(lage){ zunge.lage = lage; zunge.lageBis = t + 260; }        // kurz nachhalten, sonst flackert es
+  else if(t > zunge.lageBis) zunge.lage = null;
+  const soll = zunge.akt || zunge.lage;
+  if(soll) zungeZeichnen(soll);
+  zunge.f.ziel = soll ? 1 : 0;
+  const z = el('klZunge');
+  if(zunge.f.schritt(dt)){
+    const x = zunge.f.x;
+    z.style.visibility = x > 0.02 ? 'visible' : 'hidden';
+    z.style.opacity = Math.max(0, Math.min(1, x * 1.7 - 0.35));
+    z.style.transform = ruhig ? 'skewX(-8deg)' : 'translateY(' + ((x - 1) * 62).toFixed(1) + 'px) skewX(-8deg) scale(' + (0.72 + 0.28 * x).toFixed(4) + ')';
+  } else if(!soll) zunge.gezeigt = null;
+  if(soll && soll.anteil !== undefined) el('klBalken').firstElementChild.style.transform = 'scaleX(' + soll.anteil.toFixed(3) + ')';
+
+  // Schild: Meter und Zeile
+  setzText('score', Math.floor(S.score).toLocaleString('de-DE'));
+  const plus = t < zeile.bis;
+  if(!plus) zeile.summe = 0;
+  setzText('klZeile', plus ? ((zeile.name || '') + (zeile.summe ? (zeile.name ? '  ' : '') + '+' + zeile.summe + ' m' : '')) : (zeile.text || 'Los geht\u2019s'));
+  if(zeile.an !== plus){ zeile.an = plus; el('klZeile').classList.toggle('plus', plus); }
+  if(platte.f.schritt(dt) && !ruhig) el('klPlatte').style.transform = 'skewX(-8deg) scale(' + Math.min(1.12, platte.f.x).toFixed(4) + ')';
+
+  // Instrument: Tempo gegen die absolute Spitze (142), damit der Turbo sichtbar über die Marke zieht
+  const v = S.speed * turboSpeedMult() * 3.6 / TEMPO_GEFUEHL;
+  uiZeit.tempo += (v - uiZeit.tempo) * Math.min(1, dt * 14);
+  setzText('tempoZahl', String(Math.round(uiZeit.tempo)));
+  ringSetzen('tempoWert', Math.min(1, uiZeit.tempo / 142));
+  ringSetzen('turboWert', S.turboActive ? 1 - S.turboActive.t / S.turboActive.dur : S.turbo / 100);
+  const an = !!S.turboActive;
+  if(uiZeit.turbo !== an){ uiZeit.turbo = an; el('instrument').classList.toggle('turbo', an); }
+
+  if(TOUCH) daumenUpdate(dt);
+}
+function ringSetzen(id, a){
+  const s = (Math.max(0, a) * 100).toFixed(1), e = el(id);
+  if(e._s !== s){ e._s = s; e.style.strokeDasharray = s + ' 200'; e.style.opacity = a < 0.004 ? 0 : 1; }
+}
+function daumenUpdate(dt){
+  const k = el('stickKnopf'), fx = knopfFeder.x, fy = knopfFeder.y;
+  let zx = 0, zy = 0;
+  if(demo){                                       // die Vorführung bewegt die echten Bedienelemente
+    zx = (keys.ArrowRight ? 40 : 0) - (keys.ArrowLeft ? 40 : 0);
+  }
+  if(stickZustand.id === null){ fx.ziel = zx; fy.ziel = zy; fx.schritt(dt); fy.schritt(dt); }
+  const x = fx.x, y = fy.x, weg = Math.min(1, Math.hypot(x, y) / RADIUS);
+  const tr = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+  if(k._s !== tr){
+    k._s = tr; k.style.transform = tr;
+    const b = el('stickBogen'); b.style.opacity = weg < 0.12 ? 0 : weg.toFixed(2);
+    b.style.transform = 'rotate(' + (Math.atan2(y, x) * 57.2958).toFixed(1) + 'deg)';
+  }
+  if(stickZustand.id !== null && stickZustand.y){ uiZeit.lernt += dt; if(uiZeit.lernt > 1.5) el('stick').classList.add('gelernt'); }
+  // Der Knopf sagt, was er gleich tut
+  const j = el('jumpBtn');
+  const c = S.onCurb && S.grounded ? activeCurb() : null;
+  const lage = (S.leap || S.pendingLeap || S.trick) ? 'zu' : (c && !c.used) ? 'liefern' : !S.grounded ? 'drehung' : 'sprung';
+  if(j.dataset.lage !== lage) j.dataset.lage = lage;
+  if(sprungFeder.schritt(dt)) j.style.transform = 'scale(' + sprungFeder.x.toFixed(4) + ')';
+}
+// ===================== Ende Spiel-Oberfläche =====================
 const QUIPS = [
   'Der Bordstein wird übrigens nicht breiter, wenn du ihn anstarrst.',
   'Autos. Immer diese Autos.',
@@ -9066,16 +9627,8 @@ function brokkoliIconBauen(modell){
   }catch(e){}
 }
 
-function renderLives(container, uebrig){
-  if(!container) return;
-  let html = '';
-  for(let i = 0; i < CFG.lives; i++){
-    html += '<img class="lifeIcon' + (i < uebrig ? '' : ' weg') + '" src="' + BROK_BILD + '" alt="">';
-  }
-  html += '<span class="lebenZahl">' + Math.max(0, uebrig) + '</span>';   // Handy: ein Brokkoli + Zahl
-  container.innerHTML = html;
-}
-function updateLivesHUD(){ renderLives(el('lives'), S.lives); }
+
+
 
 // Startsequenz: Name bestätigen, Leben zeigen, 3-2-1
 // Shader vorab übersetzen, solange der 3-2-1-Countdown läuft. Sonst übersetzt die
@@ -9093,23 +9646,25 @@ function vorkompilieren(){
 function startSequenz(fertig){
   vorkompilieren();
   const box = el('startseq');
-  box.querySelector('.seqName').textContent = S.playerName;
+  box.querySelector('.seqName').textContent = nameSchoen(S.playerName);
   renderLives(el('seqLives'), CFG.lives);
   const cnt = el('seqCount');
-  cnt.textContent = '';
-  box.hidden = false;
+  cnt.textContent = ''; cnt.classList.remove('los'); box.classList.remove('gleich');
+  hudWartet(true); blendeZeigen('startseq', true);
   let n = 3;
   const tick = function(){
     if(n > 0){
       cnt.textContent = n;
+      if(n === 1) box.classList.add('gleich');
       cnt.classList.remove('tick'); void cnt.offsetWidth; cnt.classList.add('tick');
       tone(520 + (3-n)*90, 0, 0.12, 'square', 0.09);
       n--;
       setTimeout(tick, 700);
     } else {
-      cnt.textContent = 'LOS';
+      cnt.textContent = 'Los!'; cnt.classList.add('los');
+      hudWartet(false);
       tone(880, 0, 0.25, 'triangle', 0.12);
-      setTimeout(function(){ box.hidden = true; fertig(); }, 480);
+      setTimeout(function(){ blendeZeigen('startseq', false); fertig(); }, 480);
     }
   };
   setTimeout(tick, 900); // kurz den Namen wirken lassen
@@ -9117,15 +9672,17 @@ function startSequenz(fertig){
 
 // Crash: ein Brokkoli weg, kurze Pause, dann weiter
 function crashEinblenden(fertig){
-  const box = el('crashfx');
+  zungeLeeren();
+  setzText('crashText', Math.floor(S.score).toLocaleString('de-DE') + ' m gefahren\nWeiter mit Versuch ' + (CFG.lives - S.lives + 1) + ' von ' + CFG.lives);
   renderLives(el('crashLives'), S.lives + 1);   // erst noch alle zeigen
-  box.hidden = false;
+  blendeZeigen('crashfx', true);
   setTimeout(function(){ renderLives(el('crashLives'), S.lives); }, 380);
-  setTimeout(function(){ box.hidden = true; fertig(); }, CFG.respawnFreeze * 1000);
+  setTimeout(function(){ blendeZeigen('crashfx', false); fertig(); }, CFG.respawnFreeze * 1000);
 }
 
 // ---------- Game flow ----------
 function resetGame(){
+  zungeLeeren(); pauseAnlauf = 1;
   demoAbbrechen();
   S.x = 0; S.y = 0; S.z = 0; S.vy = 0; S.grounded = true;
   if(schweif) schweif.spur.length = 0;      // Schweif nicht über den Neustart ziehen
@@ -9133,10 +9690,9 @@ function resetGame(){
   S.dist = 0; S.deliveries = 0; S.level = 1;
   S.score = 0; S.mult = 1; S.tricks = 0; S.lives = CFG.lives;
   S.versuche = []; S.versuchAbgelegt = false;
-  updateMultHUD();
   S.xp = 0; S.coins = 0; S.streak = 0; S.ammo = 0;
   S.turbo = 0; S.turboActive = null; S.autoFire = null; aura.visible = false;
-  applyRiderTier(); updateAmmoHUD();
+  applyRiderTier();
   for(const c of coins) scene.remove(c.g); coins.length = 0;
   for(const s2 of shots) scene.remove(s2.m); shots.length = 0;
   for(const p of poofs) scene.remove(p.p); poofs.length = 0;
@@ -9146,6 +9702,7 @@ function resetGame(){
   S.leap = null; S.pendingLeap = null; S.trick = null; S.throwFx = null;
   S.onCurb = false; S.hintShown = false;
   player.rotation.set(0,0,0); S.vx = 0; S.lean = 0; S.kurbel = 0; S.f = fahrNeu(); S.f.vAlt = S.speed; bremsspurLeeren();
+  LEB.h = LEB.hv = LEB.v0 = LEB.vAlt = LEB.schwebe = LEB.luft = LEB.vyAlt = LEB.vxAlt = 0; LEB.vAlt2 = S.speed; LEB.s.set(0,0,0); LEB.sv.set(0,0,0); BROK_TON.t = -1e9;
   S.carTimer = 0.4; S.pedTimer = 1.5; S.ueberraschT = 4 + Math.random() * 3;
   S.vorfuellen = true;                // erstes Update füllt die Straße mit Verkehr
   for(const c of cars) scene.remove(c.g); cars.length = 0; abbiegerLeeren();
@@ -9189,13 +9746,13 @@ const TUT_SCHRITTE = [
 // die normale Steuerung liest sie. Danach wird übergeben.
 const DEMO = [
   // [ab Sekunde, Aktion]           Aktion: Taste + Dauer oder Funktion
-  [0.2,  {titel:'Lenken',       text:'Links und rechts',        taste:'ArrowLeft',  dauer:0.45}],
+  [0.2,  {titel:'Lenken',       tasten:'lenken', text:'Links und rechts',        taste:'ArrowLeft',  dauer:0.45}],
   [0.8,  {taste:'ArrowRight', dauer:0.7}],
   [1.6,  {taste:'ArrowLeft',  dauer:0.35}],
-  [2.3,  {titel:'Springen',     text:'Über Autos hinweg',       tipp:true}],
-  [3.4,  {titel:'Doppelsprung', text:'In der Luft nochmal — 360', tipp:true, boden:true}],
+  [2.3,  {titel:'Springen',     tasten:'sprung', text:'Über Autos hinweg',       tipp:true}],
+  [3.4,  {titel:'Doppelsprung', tasten:'doppel', text:'In der Luft noch mal drücken', tipp:true, boden:true}],
   [3.62, {tipp:true}],
-  [4.6,  {titel:'Lieferzone',   text:'Rechts auf den grünen Streifen', zone:true}],
+  [4.6,  {titel:'Lieferzone',   text:'Rechts auf Grün, dann springen', zone:true}],
   // Ab hier lenkt die Demo selbst zur Zone und liefert, sobald sie drauf ist
 ];
 var demo = null;
@@ -9209,13 +9766,22 @@ function demoStart(){
   // Lieferzone in Reichweite legen, damit die Demo sie sicher erreicht
   S.nextCurbZ = S.z - 70;
   const box = el('tutBox'); if(box){ box.hidden = false; box.classList.remove('gut'); }
-  el('tutWeiter').hidden = true;
-  el('tutFortschritt').textContent = 'DEMO';
+  el('tutWeiter').hidden = false; setzText('tutWeiterText', 'Überspringen'); setzText('tutWeiterTaste', gpAktiv ? 'B' : 'Enter');
+  el('tutFortschritt').innerHTML = '<i></i><i></i><i></i><i></i>'; demo.schritt = 0;
   demoZeige('Schau kurz zu', '');
 }
-function demoZeige(titel, text){
+function demoZeige(titel, text, tasten){
   el('tutTitel').textContent = titel; el('tutText').textContent = text;
-  el('tutTasten').innerHTML = '';
+  // Am Handy zeigen die echten Bedienelemente die Bewegung, dort braucht es keine Tasten
+  const t = !tasten || TOUCH ? [] : gpAktiv ? {lenken:['Stick'], sprung:['A'], doppel:['A','A']}[tasten]
+          : {lenken:['\u2190','\u2192'], sprung:['Leertaste'], doppel:['Leertaste','Leertaste']}[tasten];
+  el('tutTasten').innerHTML = t.map(function(k){ return '<span class="hudtaste">' + k + '</span>'; }).join('');
+}
+function demoUeberspringen(){ if(demo && demo.t > 0.15) demoEnde(); }
+el('tutWeiter').addEventListener('click', function(){ if(demo) demoUeberspringen(); else tutWeiter(); });
+function demoPunkte(){
+  const p = el('tutFortschritt').children;
+  for(let i = 0; i < p.length; i++) p[i].className = i === demo.schritt - 1 ? 'an' : '';
 }
 function demoTastenLos(){
   for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']) keys[k] = false;
@@ -9233,9 +9799,8 @@ function demoEnde(){
   demo = null;
   const box = el('tutBox');
   if(box){ box.classList.add('gut'); demoZeige('Du bist dran!', 'Jeder Meter zählt'); }
-  el('tutFortschritt').textContent = '';
+  el('tutFortschritt').textContent = ''; el('tutWeiter').hidden = true;
   setTimeout(function(){ if(box && !demo){ box.hidden = true; box.classList.remove('gut'); } }, 1400);
-  el('tutWeiter').hidden = false;
 }
 function demoUpdate(dt){
   const d = demo; if(!d) return;
@@ -9254,9 +9819,9 @@ function demoUpdate(dt){
     // erste Tipp schon der 360 und der zweite verpufft. Warten verschiebt den Rest.
     if(a.boden && !S.grounded){ d.versatz += dt; break; }
     d.i++;
-    if(a.titel) demoZeige(a.titel, a.text || '');
+    if(a.titel){ demoZeige(a.titel, a.text || '', a.tasten); demo.schritt++; demoPunkte(); }
     if(a.taste){ keys[a.taste] = true; d.aktiv.push({k:a.taste, bis:d.t + a.dauer}); }
-    if(a.tipp) jumpPressed();
+    if(a.tipp){ jumpPressed(); sprungFeder.x = 0.88; }
     if(a.zone) d.zielX = CFG.curbXmin + 1.2;
   }
   // Gedrückte Tasten nach ihrer Dauer loslassen
@@ -9269,9 +9834,10 @@ function demoUpdate(dt){
     const curb = activeCurb();
     if(curb && !curb.used && S.x > CFG.curbXmin - 0.4 && S.grounded){
       keys['ArrowRight'] = keys['ArrowLeft'] = false;
-      jumpPressed();                                 // = deliver()
+      jumpPressed(); sprungFeder.x = 0.88;           // = deliver()
+      el('tutWeiter').hidden = true;
       d.geliefert = true; d.endeAb = d.t + 1.1;
-      el('tutBox').classList.add('gut'); demoZeige('Lieferung!', 'Das bringt die dicksten Punkte');
+      el('tutBox').classList.add('gut'); demoZeige('Ding Dong.', 'Lieferungen bringen die meisten Meter');
     }
   }
   // Nach dem Mega-Sprung zurück in die eigene Spur. Vorher wurde mitten im Sprung
@@ -9307,12 +9873,11 @@ function tutZeigen(){
   el('tutTitel').textContent = sch.titel;
   el('tutText').textContent = sch.text;
   el('tutTasten').innerHTML = sch.tasten.map(function(k){
-    if(k === '+') return '<span class="plus">+</span>';
-    return '<span class="keycap' + (k.length > 2 ? ' breit' : '') + '">' + k + '</span>';
+    if(k === '+') return '<span>+</span>';
+    return '<span class="hudtaste">' + k + '</span>';
   }).join('');
-  el('tutFortschritt').textContent = (t.i + 1) + ' / ' + TUT_SCHRITTE.length;
-  const wt = el('tutWeiterTaste');
-  if(wt) wt.textContent = (gp && gp.pad) ? 'A' : 'Enter';
+  el('tutFortschritt').textContent = '';
+  setzText('tutWeiterTaste', (gp && gp.pad) ? 'A' : 'Enter'); setzText('tutWeiterText', 'Weiter');
 }
 function tutWeiter(){
   const t = S.tut; if(!t) return;
@@ -9356,7 +9921,7 @@ function tutUpdate(dt){
       if(t.i >= TUT_SCHRITTE.length){
         S.tut = null;
         el('tutBox').hidden = true;
-        showToast('Alles klar.', 'Ab jetzt zählt jeder Meter');
+        showToast('Alles klar.', 'Ab jetzt zählt jeder Meter', {rang:2});
         try{ localStorage.setItem('gk_tutorial', '1'); }catch(e){}
         return;
       }
@@ -9506,11 +10071,8 @@ function startGame(){
   ui.menu.style.display = 'none';
   ui.over.style.display = 'none';
   ui.hud.style.display = 'block';
-  ui.lvl.innerHTML = '<span class="pill">LVL 1</span>';
-  if(ui.hudname) ui.hudname.textContent = S.playerName;
-  if(ui.hudDel) ui.hudDel.textContent = '0';
-  if('ontouchstart' in window) ui.touchui.style.display = 'flex';
-  if(TON_AN && audio().state === 'suspended') audio().resume();
+  if(TOUCH) ui.touchui.style.display = 'flex';
+  if(TON_AN && !tonStumm && audio().state === 'suspended') audio().resume();
   // Läuft sie schon aus dem Menü, springt sie beim Start auf Anfang — die
   // Schicht beginnt damit immer mit demselben Takt.
   if(!MUSIK_AN){ /* Musik aus — nur Effekte und Stadtklang */ }
@@ -9536,6 +10098,7 @@ var tutErzwungen = false;
 try{ outboxLeeren(); setInterval(outboxLeeren, 90000); }catch(e){}
 // Vibration, wo das Pad sie kann (Chrome: vibrationActuator)
 function rumble(dauer, stark, schwach){
+  if(TOUCH && navigator.vibrate) try{ navigator.vibrate(Math.min(60, Math.round(dauer * stark * 0.5) + 6)); }catch(e){}
   try{
     const p = gp.pad;
     if(p && p.vibrationActuator && p.vibrationActuator.playEffect){
@@ -9645,6 +10208,7 @@ function ovNameUebernehmen(){
   });
 })();
 function schichtEnde(){
+  zungeLeeren();
   S.mode = 'over';
   S.tut = null;
   demoAbbrechen();
@@ -9752,15 +10316,24 @@ function applyRiderTier(){
   for(const fp of frameParts) fp.material = L >= 10 ? M.lime : M.frame;
 }
 function sfxLevelUp(){ tone(523,0,0.15,'triangle',0.12); tone(659,0.12,0.15,'triangle',0.12); tone(784,0.24,0.3,'triangle',0.14); }
-function sfxCoin(){ tone(1047,0,0.09,'sine',0.09); tone(1319,0.06,0.12,'sine',0.07); }
+// Brokkoli-Tonleiter: jeder Brokkoli in Folge klingt eine Stufe höher (C-Dur-Pentatonik,
+// da klingt jede Folge gut). Nach 2,4 s ohne Brokkoli fängt sie wieder unten an.
+const TONLEITER = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+const BROK_TON = {n: 0, t: -1e9};
+function sfxCoin(){
+  const jetzt = performance.now();
+  BROK_TON.n = jetzt - BROK_TON.t < 2400 ? BROK_TON.n + 1 : 0; BROK_TON.t = jetzt;
+  const i = Math.min(BROK_TON.n, TONLEITER.length - 1), f = TONLEITER[i], leise = 1 - i * 0.045;   // hohe Töne wirken lauter
+  tone(f, 0, 0.12, 'triangle', 0.10 * leise); tone(f * 2, 0.045, 0.16, 'sine', 0.05 * leise);
+  if(i === TONLEITER.length - 1) tone(f * 1.5, 0.09, 0.2, 'sine', 0.035);
+}
 function levelUp(){
   S.level++;
   applyRiderTier();
   sfxLevelUp();
   flash('#c2e67e', 0.35); shake(0.3, 0.4);
   poofAt(S.x, 1.2, S.z - 1, 1.2);
-  showToast('LEVEL ' + S.level, TIER_MSGS[S.level] || 'Weiter so.');
-  ui.lvl.innerHTML = '<span class="pill">LVL ' + S.level + '</span>';
+  showToast('Level ' + S.level + '.', TIER_MSGS[S.level] || 'Weiter so.', {ikone:'hoch', rang:2});
 }
 // addXP bleibt als Einstiegspunkt bestehen (Brokkoli und Lieferungen rufen es),
 // zählt aber nichts Eigenes mehr — maßgeblich ist die Punktzahl.
@@ -9786,24 +10359,17 @@ function multStand(){ return 1; }
 function multFor(){ return multStand(); }
 function bumpMult(){
   S.mult = multStand();
-  updateMultHUD();
 }
 // Jeder gefahrene Meter zählt mit dem Multiplikator, der in dem Moment steht —
 // früh aufgebauter Multiplikator ist deshalb mehr wert als später aufgebauter.
 function addMeter(m){ S.score += m; levelPruefen(); }
 // Bonusmeter für Lieferungen, Brokkoli und Tricks. Sie laufen in dieselbe Zahl
 // wie die gefahrene Strecke — es gibt nur eine Währung.
-function bonusMeter(m){ S.score += m; levelPruefen(); }
+function bonusMeter(m){ S.score += m; zeilePlus(m); levelPruefen(); }
 function resetMult(){
   S.mult = 1;
-  updateMultHUD();
 }
-function updateMultHUD(){
-  // Der Chip ist weg — die Funktion bleibt, weil sie an vielen Stellen gerufen
-  // wird, und pflegt jetzt den Brokkoli-Zähler.
-  const b = el('hudBrok');
-  if(b) b.textContent = S.coins || 0;
-}
+
 
 // ---------- Brokkoli-Coins ----------
 const coins = [];
@@ -9941,7 +10507,6 @@ function manageCoins(dt){
       glitzerBurst(cp.x, cp.y, cp.z, MOBIL ? 18 : 34, 3.2, 1.25, true);
       scene.remove(c.g); coins.splice(i,1);
       S.coins++; addXP(10); bonusMeter(CFG.meterProBrokkoli); chargeTurbo(8); sfxCoin();
-      updateMultHUD();
       if(S.tut) S.tut.brokkoli++;
       stauchen(0.18);
     }
@@ -10007,7 +10572,7 @@ function activateTurbo(){
   // Der Ring um den Fahrer ist raus: den Turbo zeigen jetzt Schweif, Tempo und
   // Flash an — ein zweites Animationselement um die Figur war zu viel.
   flash('#c2e67e', 0.45); shake(0.55, 0.5);
-  showToast(TURBO_NAMES[tier], TURBO_SUBS[tier]);
+  showToast(TURBO_NAMES[tier], TURBO_SUBS[tier], {ikone:'blitz', rang:3});
   sfxTurbo();
 }
 function updateTurbo(dt){
@@ -10015,40 +10580,18 @@ function updateTurbo(dt){
     S.turboActive.t += dt;
     if(S.turboActive.t >= S.turboActive.dur) S.turboActive = null;
   }
-  const wrap = el('turbowrap'), lab = el('turbolabel');
-  const turboFuell = (S.turboActive ? (1 - S.turboActive.t/S.turboActive.dur)*100 : S.turbo) + '%';
-  if(HANDY_HUD.matches){ el('turbobar').style.width = turboFuell; el('turbobar').style.height = '100%'; }
-  const ring = el('turboRundWert'), ringLab = el('turboRundLabel');
-  if(ring){
-    ring.style.strokeDasharray = (parseFloat(turboFuell) / 100 * 264).toFixed(1) + ' 999';
-    const voll = !!S.turboActive || S.turbo >= 100;
-    ring.classList.toggle('voll', voll);
-    ringLab.textContent = S.turboActive ? 'AKTIV' : (S.turbo >= 100 ? 'BEREIT' : 'TURBO');
-  }
-  else { el('turbobar').style.height = turboFuell; el('turbobar').style.width = '100%'; }
-  if(S.turboActive){ lab.textContent = TURBO_NAMES[S.turboActive.tier]; wrap.classList.add('full'); }
-  else if(S.turbo >= 100){ lab.textContent = HANDY_HUD.matches ? 'TURBO BEREIT' : 'TURBO BEREIT · SHIFT'; wrap.classList.add('full'); }
-  else { lab.textContent = 'Turbo'; wrap.classList.remove('full'); }
+
 }
 
 // ---------- Brokkoli-Kanone (Cmd) ----------
 const shots = [], poofs = [];
 function sfxShoot(){ tone(220,0,0.1,'square',0.08); noiseHit(0,0.15,{f0:1200,vol:0.05}); }
 function sfxPoof(){ noiseHit(0,0.3,{f0:600,f1:200,vol:0.1}); tone(880,0,0.15,'sine',0.06); }
-function updateAmmoHUD(){
-  // Fähigkeit als Icon mit Restzeit statt als Textzeile
-  const box = el('ammoBox'), a = el('ammo');
-  if(!box || !a) return;
-  if(S.autoFire){
-    box.classList.add('an');
-    a.textContent = S.autoFire.t.toFixed(1) + 's';
-  } else box.classList.remove('an');
-}
+
 // Nach drei Lieferungen in Folge feuert die Kanone von selbst los.
 function startAutoFire(){
   S.autoFire = {t: CFG.cannonDur, cd: 0};
-  updateAmmoHUD();
-  showToast('Kanone!', CFG.cannonDur + ' Sekunden Dauerfeuer');
+
   sfxFanfare();
 }
 function updateAutoFire(dt){
@@ -10057,7 +10600,7 @@ function updateAutoFire(dt){
   S.autoFire.cd -= dt;
   if(S.autoFire.cd <= 0){ shoot(); S.autoFire.cd = CFG.cannonRate; }
   if(S.autoFire.t <= 0) S.autoFire = null;
-  updateAmmoHUD();
+
 }
 function shoot(){
   if(S.mode !== 'play') return;
@@ -10165,15 +10708,7 @@ function manageShots(dt){
 }
 
 // ---------- Delivery: erst Wurf nach rechts, dann Mega-Sprung ----------
-function showToast(main, sub){
-  // Während der Einführung hat die Karte Vorrang. Die Toasts legten sich sonst
-  // genau darüber und man las beides nicht.
-  if(S.tut || demo) return;          // in der Demo spricht die Demo-Karte
-  ui.toast.querySelector('.pill').innerHTML = main;
-  ui.toast.querySelector('.sub').textContent = sub;
-  ui.toast.classList.remove('show'); void ui.toast.offsetWidth;
-  ui.toast.classList.add('show');
-}
+
 function deliver(curb){
   if(S.tut) S.tut.lieferungen++;
   curb.used = true;
@@ -10222,7 +10757,7 @@ function deliver(curb){
     S.landeSchutzZ = zielZ;      // dort spawnt vorerst auch nichts Neues
   })();
   rumble(120, 0.25, 0.6);            // kurzer Stups beim Wurf
-  if(serienSprung){ showToast('Dreierserie.', 'Mega-Sprung.'); rumble(260, 0.8, 0.4); }
+  if(serienSprung){ rumble(260, 0.8, 0.4); }
   chargeTurbo(perfect ? 35 : 25); // Lieferungen laden den Turbo deutlich schneller
   // 3 Lieferungen in Serie: Brokkoli-Kanone laden
   if(S.streak > 0 && S.streak % 3 === 0){
@@ -10232,14 +10767,12 @@ function deliver(curb){
   // Perfekt zählt doppelt auf den Multiplikator statt auf einen Punktetopf
   if(perfect) S.deliveries += 1;
   bumpMult();
-  const multTxt = '×' + S.mult.toFixed(1).replace('.', ',');
-  if(perfect){
-    flash('#ffffff', 0.3);
-    showToast('Perfekt!', 'Multiplikator ' + multTxt);
-  } else {
-    showToast('Ding&nbsp;Dong.', 'Multiplikator ' + multTxt);
-  }
-  if(ui.hudDel) ui.hudDel.textContent = S.deliveries;
+  // Die Klingel: drei Knöpfe zeigen die Serie, der dritte lädt die Kanone
+  const inSerie = S.streak > 0 ? ((S.streak - 1) % 3) + 1 : 1;
+  if(perfect) flash('#ffffff', 0.3);
+  showToast(perfect ? 'Perfekt!' : 'Ding Dong.',
+            serienSprung ? 'Dreierserie, Kanone lädt' : perfect ? 'Genau vor der Tür' : inSerie === 2 ? 'Noch eine bis zur Kanone' : 'Geliefert',
+            {ikone:'klingel', rang:4, serie: inSerie, dauer: 2000});
 }
 function jumpPressed(){
   if(S.mode !== 'play') return;
@@ -10249,19 +10782,23 @@ function jumpPressed(){
   if(onCurbStrip && S.grounded){
     deliver(curb);
   } else if(S.grounded){
-    S.vy = CFG.hopV * turboJumpMult(); S.grounded = false; sfxHop();
+    S.vy = CFG.hopV * turboJumpMult(); S.grounded = false; sfxHop(); lebenAbsprung(1);
     if(S.tut) S.tut.spruenge++;
   } else if(!S.trick){
     // Doppelsprung in der Luft: deutlich höher anschwingen + 360 — hoch genug für Autodächer
     const jm = turboJumpMult();
     S.vy = Math.max(S.vy, 0) + 4.6 * jm;
-    S.trick = {t:0, dur:0.95};
+    // Trick teilt sich die Zeit bis zur Landung ein. Beim Lenken dreht er in diese Richtung, sonst wechselt er ab
+    const g = -CFG.gravity, flug = (S.vy + Math.sqrt(S.vy * S.vy + 2 * g * Math.max(0, S.y))) / g, lenkt = Math.abs(S.f.hand) > 0.3;
+    const wahl = ['dreh', 'salto', 'tisch'].filter(a => a !== S.trickAlt), art = demo || S.tut || lenkt ? 'dreh' : wahl[Math.floor(Math.random() * wahl.length)];
+    S.trickAlt = art; lebenAbsprung(0.8);
+    S.trick = {t: 0, dur: Math.max(0.55, Math.min(1.15, flug * 0.92)), art, dir: lenkt ? -Math.sign(S.f.hand) : (Math.random() < 0.5 ? -1 : 1)};
     S.tricks = (S.tricks || 0) + 1;
     bonusMeter(CFG.meterProTrick);
     if(S.tut) S.tut.tricks++;
     bumpMult();
     sfxHop(); tone(520, 0.05, 0.25, 'triangle', 0.1);
-    showToast('360.', 'Multiplikator ×' + S.mult.toFixed(1).replace('.', ','));
+    showToast({dreh: '360°', salto: 'Rückwärtssalto', tisch: 'Tabletop'}[S.trick.art]);
   }
 }
 
@@ -10271,7 +10808,9 @@ addEventListener('keydown', e=>{
     if(e.code === 'Enter' || e.key === 'Enter'){ stufeWeiter(); }
     return; // Tippen nicht hijacken
   }
+  if(pausiert) return;               // in der Pause bedienen Tasten das Pause-Blatt
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+  if(demo && e.code === 'Enter'){ demoUeberspringen(); return; }
   if(!demo) keys[e.code] = true;
   // Swoosh beim Lenken entfernt — auf Wunsch raus
   if(e.code === 'Space' && !demo) jumpPressed();
@@ -10292,7 +10831,8 @@ var menuStufe = 1;
 // Am Stand soll niemand zur Tastatur greifen müssen.
 function weiterTaste(){
   try{
-    if(typeof pausiert !== 'undefined' && pausiert){ pauseUmschalten(false); return; }
+    if(pausiert){ pauseUmschalten(false); return; }
+    if(demo){ demoUeberspringen(); return; }
     const board = el('board');
     if(board && board.style.display && board.style.display !== 'none'){ boardSchliessen(); return; }
     if(S.mode === 'over'){ const r = el('retryBtn'); if(r) r.click(); return; }
@@ -10391,10 +10931,13 @@ const RADIUS = 52;                       // Auslenkung bis Vollausschlag
 // wenn der Daumen weiter rutscht. Seitlich lenkt analog, hoch = Gas, runter = Bremse.
 function stickRuhe(){}                     // Basis steht per CSS fest unten links
 function stickSetzen(dx, dy){
-  const k = el('stickKnopf');
   const len = Math.hypot(dx, dy), f = len > RADIUS ? RADIUS / len : 1;
+  // Der Knopf folgt dem Daumen eins zu eins; am Rand gibt er zäh nach statt hart zu stoppen
+  const ueber = Math.max(0, len - RADIUS), zug = len > 0 ? (Math.min(len, RADIUS) + ueber * 14 / (ueber + 40)) / len : 0;
+  const t = performance.now(), kx = knopfFeder.x, ky = knopfFeder.y, dt = Math.max(0.008, (t - (stickZustand.t || t)) / 1000);
+  kx.v = kx.v * 0.4 + (dx * zug - kx.x) / dt * 0.6; ky.v = ky.v * 0.4 + (dy * zug - ky.x) / dt * 0.6;   // Tempo fürs Loslassen
+  kx.x = dx * zug; ky.x = dy * zug; stickZustand.t = t;
   dx *= f; dy *= f;
-  if(k) k.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
   // kleine Totzonen gegen Zittern; hoch/runter erst ab einem Drittel, damit Lenken nicht bremst
   stickZustand.x = Math.abs(dx) < 6 ? 0 : dx / RADIUS;
   stickZustand.y = Math.abs(dy) < RADIUS * 0.33 ? 0 : dy / RADIUS;
@@ -10402,7 +10945,10 @@ function stickSetzen(dx, dy){
 function stickLos(){
   stickZustand.id = null;
   stickZustand.x = 0; stickZustand.y = 0;
-  const k = el('stickKnopf'); if(k) k.style.transform = 'translate(0,0)';
+  // zurück in die Mitte federn, mit dem Tempo des Daumens
+  knopfFeder.x.ziel = 0; knopfFeder.y.ziel = 0;
+  if(performance.now() - (stickZustand.t || 0) > 90) knopfFeder.x.v = knopfFeder.y.v = 0;
+  for(const k of ['x','y']) knopfFeder[k].v = Math.max(-1200, Math.min(1200, knopfFeder[k].v));
   const w = el('stick'); if(w) w.classList.remove('aktiv');
   stickRuhe();
 }
@@ -10446,7 +10992,15 @@ function stickLos(){
 (function(){
   const b = el('jumpBtn');
   if(!b) return;
-  b.addEventListener('touchstart', function(e){ e.preventDefault(); jumpPressed(); }, {passive:false});
+  // Springt beim Aufsetzen, nicht beim Loslassen; der Knopf gibt sofort nach und federt zurück
+  b.addEventListener('touchstart', function(e){
+    e.preventDefault(); if(demo) return;
+    sprungFeder.x = 0.9; sprungFeder.ziel = 0.9; sprungFeder.v = 0;
+    try{ if(navigator.vibrate) navigator.vibrate(8); }catch(err){}
+    jumpPressed();
+  }, {passive:false});
+  const hoch = function(){ sprungFeder.ziel = 1; };
+  b.addEventListener('touchend', hoch, {passive:true}); b.addEventListener('touchcancel', hoch, {passive:true});
 })();
 // Kein Dauer-Gas mehr auf dem Handy: ohne Eingabe hält das Rad sein Reisetempo
 // (Stadt-Logik), Gas und Bremse kommen vom Stick (hoch/runter).
@@ -10529,7 +11083,8 @@ function pollGamepad(){
   flanke('menuLinks',  gp.achse < -0.5, function(){ menuTabSchritt(-1); });
   flanke('menuRechts', gp.achse >  0.5, function(){ menuTabSchritt(1); });
   flanke('jump', on(0), function(){
-    if(S.mode === 'play'){
+    if(pausiert) pauseUmschalten(false);
+    else if(S.mode === 'play'){
       if(!demo) jumpPressed();
       if(S.tut) tutWeiter();            // A klickt die Einführung durch
     } else weiterTaste();
@@ -10544,20 +11099,7 @@ function pollGamepad(){
   flanke('feuer', on(2) || on(3), function(){ if(S.mode === 'play' && S.ammo > 0 && !S.autoFire) startAutoFire(); });
 }
 // ---------- Pause ----------
-// Esc hält an, Esc oder Leertaste laufen weiter. Der Zustand friert die
-// Simulation ein (dt = 0), das Bild läuft weiter — sonst wirkt es wie ein Absturz.
-var pausiert = false;
-function pauseUmschalten(an){
-  if(S.mode !== 'play' && !pausiert) return;
-  pausiert = (an === undefined) ? !pausiert : !!an;
-  const box = el('pauseBox');
-  if(box) box.hidden = !pausiert;
-  try{ if(pausiert) setMusicVol(0.08); else setMusicVol(0.5); }catch(e){}
-}
-addEventListener('keydown', function(e){
-  if(e.key === 'Escape'){ e.preventDefault(); pauseUmschalten(); }
-  else if(pausiert && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); pauseUmschalten(false); }
-});
+// siehe Block „Spiel-Oberfläche“ (pauseUmschalten)
 
 addEventListener('gamepadconnected', function(e){
   gpAktiv = true;
@@ -10656,15 +11198,17 @@ function windUpdate(dt){
 // (vorher bei jedem Tempo 0,37 s), im Schritttempo kommt man nur so schnell zur Seite, wie man rollt.
 // Rückweg zum Vergleich: ?fahr=alt
 const FAHR = !/fahr=alt/.test(location.search);
-const FAHR_K = 8, FAHR_G = 55, FAHR_KIPP = 26, FAHR_MAX = Math.tan(0.52);   // Regler, Seitenkraft, Kipptempo, höchstens 30°
-function fahrNeu(){ return {neig: 0, soll: 0, nick: 0, nickV: 0, feder: 0, federV: 0, druck: 0, rutsch: 0, rutschT: 0, vAlt: 0, rollH: 0, spurZ: 0, klangT: 0}; }
+// 30.12.2026 (Paul: „Lehnen total schnell, viel natürlicher“): Eingabe läuft weich ein (FAHR_HAND), das Rad kippt halb so schnell.
+const FAHR_K = 5.2, FAHR_G = 55, FAHR_KIPP = 15, FAHR_HAND = 11, FAHR_MAX = Math.tan(0.42);   // Regler, Seitenkraft, Kipptempo, Hand, höchstens 24°
+function fahrNeu(){ return {neig: 0, hand: 0, lageV: 0, soll: 0, nick: 0, nickV: 0, feder: 0, federV: 0, druck: 0, rutsch: 0, rutschT: 0, vAlt: 0, rollH: 0, spurZ: 0, klangT: 0}; }
 S.f = fahrNeu();
 function fahrLenken(steer, v, dt){
   const f = S.f;
   const vq = Math.min(CFG.steerSpeed, v * 0.6);
   const griff = (1.12 - 0.3 * Math.min(1.3, v / CFG.maxSpeed)) * (1 - 0.18 * NACHT_U.value) * (1 - 0.35 * f.rutsch);   // schnell: weitere Bögen, nass oder blockiert: weniger Halt
-  f.soll = Math.max(-FAHR_MAX, Math.min(FAHR_MAX, (steer * vq - S.vx) * FAHR_K / FAHR_G));
-  f.neig += (f.soll - f.neig) * Math.min(1, dt * FAHR_KIPP);
+  f.hand += (steer - f.hand) * (1 - Math.exp(-dt * FAHR_HAND));
+  f.soll = Math.max(-FAHR_MAX, Math.min(FAHR_MAX, (f.hand * vq - S.vx) * FAHR_K / FAHR_G));
+  f.neig += (f.soll - f.neig) * (1 - Math.exp(-dt * FAHR_KIPP));
   S.vx += f.neig * FAHR_G * griff * dt;
 }
 // Gas: kräftiger Antritt, oben zäh. Bremse: Druck baut sich in einer Viertelsekunde auf.
@@ -10711,22 +11255,34 @@ function fahrwerkUpdate(forward, bremst, dt){
   const nickSoll = boden ? (a < 0 ? a * 0.0021 : a * 0.0032) : 0;
   f.nickV += ((nickSoll - f.nick) * 150 - f.nickV * 13) * dt; f.nick = Math.max(-0.1, Math.min(0.16, f.nick + f.nickV * dt));
   // Reifen und Asphalt: feines Rütteln, das mit dem Tempo wächst (ersetzt das zufällige Kamerazittern)
-  if(boden){ fahrBuckel(forward); f.federV += (Math.random() - 0.5) * Math.min(1.5, v / CFG.maxSpeed) * 17 * dt * Math.min(2, 0.0167 / dt); }
+  if(boden){ fahrBuckel(forward); f.federV += (Math.random() - 0.5) * Math.min(1.5, v / CFG.maxSpeed) * 7 * dt * Math.min(2, 0.0167 / dt); }
   const schritte = dt > 0.03 ? 3 : 1, h = dt / schritte;
   for(let i = 0; i < schritte; i++){ f.federV += (-620 * f.feder - 15 * f.federV) * h; f.feder += f.federV * h; }
   f.feder = Math.max(-0.05, Math.min(0.05, f.feder));
 }
 // Schräglage fürs Bild: Kippen + Bogen + die sichtbare Straßenkurve (v² · Krümmung)
+// läuft weich an und aus statt mit fester Drehzahl
+function trickRund(k){ return k - Math.sin(Math.PI * 2 * k) / (Math.PI * 2) * 0.7; }
 function fahrLage(dt){
   const f = S.f, v = S.speed * turboSpeedMult();
   const kurve = S.leap ? 0 : Math.max(-0.17, Math.min(0.17, Math.atan(v * v * 2 * BIEGUNG.x / 9.8)));
   const ziel = -((0.45 + 0.55 * Math.min(1, v / 20)) * Math.atan(f.neig) + 0.13 * S.vx / CFG.steerSpeed + kurve);
-  S.lean += (ziel - S.lean) * Math.min(1, dt * 13);
+  // gedämpfte Feder statt Nachziehen: kein Ruck beim Einlenken, kein Schnappen beim Loslassen
+  const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
+  for(let i = 0; i < n; i++){ f.lageV += ((ziel * 0.85 - S.lean) * 95 - f.lageV * 18.5) * h; S.lean += f.lageV * h; }
   player.rotation.order = 'YXZ';
-  if(!S.trick) player.rotation.y = -Math.atan2(S.vx, Math.max(v, 3)) * 0.85 + f.rutsch * Math.sin(f.rutschT * 11) * 0.075;
-  player.rotation.z = S.lean + (S.leap ? Math.sin(S.leap.t * 3) * 0.05 : 0);
-  player.rotation.x = (S.leap ? -0.25 * Math.sin(Math.PI * Math.min(1, S.leap.t / S.leap.dur)) : 0) + f.nick;
-  player.position.y = S.y + Math.sin(Math.abs(f.nick)) * 0.55 + f.feder;   // gedreht wird um das Rad, das am Boden bleibt
+  if(!S.trick) player.rotation.y = LEB.stil.quer * LEB.wurf - Math.atan2(S.vx, Math.max(v, 3)) * 0.85 + f.rutsch * Math.sin(f.rutschT * 11) * 0.075;
+  player.rotation.z = S.lean + LEB.stil.kipp * LEB.wurf + (S.leap ? Math.sin(S.leap.t * 3) * 0.05 : 0);
+  player.rotation.x = (S.leap ? -0.25 * Math.sin(Math.PI * Math.min(1, S.leap.t / S.leap.dur)) : 0) + f.nick + LEB.luft;
+  player.position.y = S.y + Math.sin(Math.abs(f.nick)) * 0.55 + f.feder + LEB.schwebe;   // gedreht wird um das Rad, das am Boden bleibt
+  const T = S.trick;
+  if(T && T.art !== 'dreh'){
+    const k = Math.min(1, T.t / T.dur), b = Math.sin(Math.PI * k), H = 0.95;
+    if(T.art === 'salto'){                                        // um den Körperschwerpunkt, nicht um die Räder
+      const w = Math.PI * 2 * trickRund(k); player.rotation.x += w; player.rotation.y = 0;
+      player.position.y += H * (1 - Math.cos(w)); player.position.z -= H * Math.sin(w);
+    } else { player.rotation.z += T.dir * 1.0 * b * b; player.rotation.y = -T.dir * 0.4 * b; player.position.y += 0.35 * b * b; player.position.x += T.dir * 0.75 * b * b; }
+  }
 }
 
 // ---------- Fahrwerk der Autos ----------
@@ -10807,7 +11363,7 @@ function update(dt){
         rumble(170, stark, stark * 0.6);
       }
     }
-    if(k >= 1){ S.leap = null; S.vy = 0; shake(0.4, 0.3); poofAt(S.x, 0.2, S.z, 0.6); }
+    if(k >= 1){ S.leap = null; S.vy = 0; lebenLandung(8); shake(0.4, 0.3); poofAt(S.x, 0.2, S.z, 0.6); }
   } else {
     forward = S.speed * turboSpeedMult() * dt;
     // vertical: hop physics over base height
@@ -10816,7 +11372,7 @@ function update(dt){
       S.vy += CFG.gravity * dt;
       S.y += S.vy * dt;
       if(S.y <= baseY){
-        if(!S.grounded && S.vy < -3){ S.f.federV -= Math.min(1.1, -S.vy * 0.14); S.f.nickV -= 0.35; stauchen(Math.min(0.55, -S.vy * 0.05)); }
+        if(!S.grounded && S.vy < -3){ S.f.federV -= Math.min(1.1, -S.vy * 0.14); S.f.nickV -= 0.35; stauchen(Math.min(0.55, -S.vy * 0.05)); lebenLandung(S.vy); }
         S.y = baseY; S.vy = 0; S.grounded = true;
       }
     } else {
@@ -10863,13 +11419,6 @@ function update(dt){
   S.aufGehweg = aufGehweg;
   S.onCurb = !!(curb && S.x > CFG.curbXmin - 0.4 && !S.leap);
 
-  // hint once
-  if(S.onCurb && !curb.used && !demo){
-    ui.hint.style.opacity = 1;
-  } else {
-    ui.hint.style.opacity = 0;
-  }
-
   // verpasster Bordstein bricht die 3er-Serie für die Kanone — der Multiplikator bleibt
   for(const c of S.curbs){
     if(!c.used && !c.missed && S.z < c.zEnd){
@@ -10882,7 +11431,7 @@ function update(dt){
   if(S.trick){
     S.trick.t += dt;
     const tk = Math.min(1, S.trick.t / S.trick.dur);
-    player.rotation.y = Math.PI * 2 * tk;
+    if(S.trick.art === 'dreh') player.rotation.y = S.trick.dir * Math.PI * 2 * trickRund(tk);
     if(S.grounded || tk >= 1){ S.trick = null; player.rotation.y = 0; }
   } else {
     player.rotation.y = 0;
@@ -10971,7 +11520,7 @@ function update(dt){
     const kurbel = S.kurbel;
     if(!S.throwAnim) tretenBones(kurbel);
     treten(kurbel);
-    if(fahrer) fahrerAnimieren(kurbel, steer, dt);
+    if(fahrer){ lebenUpdate(dt); fahrerAnimieren(kurbel, steer, dt); }
     // Kette: ein Klick je halbe Kurbelumdrehung, also im Takt der Beine
     const halbe = Math.floor(kurbel / Math.PI);
     if(halbe !== update._letzteKurbel){
@@ -11238,6 +11787,7 @@ function update(dt){
         (c.ausparken.seite > 0 ? li.blinkL : li.blinkR).opacity = an; }      // blinkt zur Fahrbahn hin
       else if(c._blink){ const an = (performance.now() % 760) < 380 ? 1 : 0;
         (c._blink > 0 ? li.blinkL : li.blinkR).opacity = an; }              // zieht zur Mittellinie
+      lampenSparen(li);
     }
   }
   for(let i=cars.length-1;i>=0;i--){
@@ -11321,7 +11871,7 @@ function update(dt){
           shake(0.3, 0.3);
           if(front && !c.bounced){
             c.bounced = true; addXP(12);
-            showToast('Sauber drüber.', 'Weiter so.'); sfxHop(); rumble(90, 0.12, 0.32);
+            showToast('Sauber drüber'); sfxHop(); rumble(90, 0.12, 0.32);
             poofAt(S.x, c.roof, S.z, 0.5);
           } else if(!front && !c.bounced){
             c.bounced = true; sfxHop(); // hinten: kein Bonus, aber auch kein Crash
@@ -11427,36 +11977,39 @@ function update(dt){
   const hoch = Math.max(0, Math.min(1, (0.9 - camera.aspect) / 0.45));
   // Beschleunigungs-Zug: Gas zieht die Kamera kurz zurück (das Rad schießt davon),
   // Bremsen schiebt sie nach vorn. Überhol-Stöße schubsen sie seitlich.
-  S.kamZug = (S.kamZug || 0) + (Math.max(-1.2, Math.min(1.0, (S.beschl || 0) * 0.09)) - (S.kamZug || 0)) * Math.min(1, dt * 4);
+  S.kamZug = (S.kamZug || 0) + (Math.max(-1.2, Math.min(1.0, (S.beschl || 0) * 0.05)) - (S.kamZug || 0)) * (1 - Math.exp(-dt * 2.2));
   S.kamStoss = (S.kamStoss || 0) * Math.pow(0.02, dt);
   // 18.11.2026 (Paul: „Perspektive etwas weiter von oben"): 2,35 → 3,5 m, Abstand bleibt 5,0 m.
-  const camY = 3.5 + hoch * 1.0 - kt * 0.32 + S.y * 0.8 + (FAHR ? S.f.feder * 0.8 : 0);        // tiefer bei Tempo: der Boden rauscht dichter vorbei
+  // Ruhige Kamera (30.12.2026): Seite und Höhe laufen über gedämpfte Federn, Rütteln vom Asphalt kommt nicht mehr an
+  if(S.kamX === undefined || Math.abs(S.kamX - S.x) > 6 || Math.abs(S.kamY - S.y) > 14){ S.kamX = S.x; S.kamY = S.y; S.kamXV = S.kamYV = 0; }
+  { const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n; for(let i = 0; i < n; i++){ S.kamXV += ((S.x - S.kamX) * 100 - 20 * S.kamXV) * h; S.kamX += S.kamXV * h; S.kamYV += ((S.y - S.kamY) * 90 - 19 * S.kamYV) * h; S.kamY += S.kamYV * h; } }
+  const camY = 3.5 + hoch * 1.0 - kt * 0.32 + S.kamY * 0.8;       // tiefer bei Tempo: der Boden rauscht dichter vorbei
   // In der Pause steht das Bild still: Zittern und Wackler würfeln sonst jedes Bild
   // neu, obwohl die Zeit steht (der Wackler-Countdown läuft mit dt = 0 nie ab).
-  const pauseRuhig = typeof pausiert !== 'undefined' && pausiert;
-  const zitter = S.grounded && S.mode === 'play' && !pauseRuhig ? kt * kt * (FAHR ? 0.010 : 0.034) : 0;
+  const pauseRuhig = pausiert;
   // window.__nah = true rückt die Kamera zum Prüfen von Rider und Rad heran
   if(window.__nah){
     camera.position.set(S.x + 1.9, 1.35, S.z + 3.4);
     camera.lookAt(S.x, 0.85, S.z);
   } else {
-    camera.position.set(S.x * 0.65 + S.kamStoss + (Math.random() - 0.5) * zitter, camY + (Math.random() - 0.5) * zitter,
+    camera.position.set(S.kamX * 0.72 + S.kamStoss, camY,
                         S.z + 5.0 + hoch * 1.6 - kt * 0.8 + S.kamZug);
   }
-  camera.lookAt(S.x * 0.9 + (FAHR ? S.vx * 0.07 : 0), S.y + 0.85 - kt * 0.12 - hoch * 0.3, S.z - 9 - hoch * 4);
-  if(FAHR && !window.__nah) camera.rotateZ(S.lean * 0.14);      // der Horizont kippt leicht mit
+  camera.lookAt(S.kamX * 0.96, S.kamY + 0.85 - kt * 0.12 - hoch * 0.3, S.z - 9 - hoch * 4);
+  if(FAHR && !window.__nah) camera.rotateZ(S.kamRoll = (S.kamRoll || 0) + (S.lean * 0.05 - (S.kamRoll || 0)) * (1 - Math.exp(-dt * 4)));      // der Horizont kippt leicht mit
   if(shakeT > 0 && !pauseRuhig){ // Screen-Shake
     shakeT -= dt;
     const k = Math.max(0, shakeT / shakeDur) * shakeMag;
-    camera.position.x += (Math.random()-0.5) * k;
-    camera.position.y += (Math.random()-0.5) * k * 0.6;
+    const w = performance.now() * 0.001;      // schwingt aus, statt jedes Bild neu zu würfeln
+    camera.position.x += (Math.sin(w * 53) * 0.6 + Math.sin(w * 31 + 1) * 0.4) * k * 0.3;
+    camera.position.y += (Math.sin(w * 47 + 2) * 0.6 + Math.sin(w * 29) * 0.4) * k * 0.2;
     if(shakeT <= 0) shakeMag = 0;
   }
-  const targetFov = 56 + hoch * 20 + Math.pow(Math.min(1.6, S.speed * turboSpeedMult() / CFG.maxSpeed), 1.3) * (22 - hoch * 8)
-    + Math.max(0, S.kamZug) * 5 + (S.fovStoss || 0) + (S.leap ? 12 : 0) + (S.turboActive ? 8 : 0);
+  const targetFov = 56 + hoch * 20 + Math.pow(Math.min(1.6, S.speed * turboSpeedMult() / CFG.maxSpeed), 1.3) * (17 - hoch * 6)
+    + Math.max(0, S.kamZug) * 5 + (S.fovStoss || 0) + (S.leap ? 8 : 0) + (S.turboActive ? 5 : 0);
   S.fovStoss = (S.fovStoss || 0) * Math.pow(0.05, dt);
-  if(Math.abs(camera.fov - targetFov) > 0.3){
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt*5);
+  if(Math.abs(camera.fov - targetFov) > 0.01){
+    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 2.4));
     camera.updateProjectionMatrix();
   }
   updateStreaks(dt);
@@ -11465,26 +12018,6 @@ function update(dt){
   if(window.gradePass && gradePass.uniforms.uTempo)
     gradePass.uniforms.uTempo.value = S.mode === 'play' ? Math.max(0, Math.min(1, (kt - 0.4) / 0.8)) : 0;   // Randunschärfe ab ~40 % der Spitze
 
-  // --- HUD ---
-  ui.dist.textContent = Math.floor(S.dist).toLocaleString('de-DE') + ' m gefahren';
-  if(ui.score) ui.score.textContent = Math.floor(S.score).toLocaleString('de-DE');
-  if(ui.hudDel) ui.hudDel.textContent = S.deliveries;
-  // Tacho: der Bogen ist 264 Einheiten lang, der Wert schiebt die Strichlänge
-  const tempoAnteil2 = Math.max(0, Math.min(1, (S.speed - CFG.minSpeed) / (CFG.maxSpeed - CFG.minSpeed)));
-  const bogen = el('tachoWert');
-  if(bogen) bogen.style.strokeDasharray = (tempoAnteil2 * 264).toFixed(1) + ' 999';
-  el('speedbig').innerHTML = Math.round(S.speed * turboSpeedMult() * 3.6 / TEMPO_GEFUEHL) + '<small> km/h</small>';
-  // Serie-Punkte (3 = Kanone)
-  if(S.streak !== update._lastStreak){
-    update._lastStreak = S.streak;
-    const dots = el('streak').children;
-    for(let i=0;i<3;i++) dots[i].className = (i < S.streak % 3 || (S.streak > 0 && S.streak % 3 === 0)) ? 'on' : '';
-  }
-  // XP-Fortschritt zum nächsten Level
-  const xpPct = S.level >= 10 ? 100 :
-    Math.min(100, (S.score - LEVEL_PUNKTE[S.level-1]) /
-                  (LEVEL_PUNKTE[S.level] - LEVEL_PUNKTE[S.level-1]) * 100);
-  el('xpbar').style.width = xpPct + '%';
   updateRecordTracker();
 }
 
@@ -11495,7 +12028,7 @@ function update(dt){
 // diese Regelung die Bildzeit und geht nur dann runter, wenn es klemmt.
 // Handy: Untergrenze 1,25 statt 0,85 — darunter wurde das Bild matschig (Paul)
 const PR_STUFEN = MOBIL ? [2, 1.75, 1.5, 1.25] : [2, 1.6, 1.3, 1.0];
-var prIdx = 0, prZeiten = [], prLetzt = 0, schattenHalb = false, schattenTakt = 0;
+var prHoch = 0, prFest = false, prIdx = 0, prZeiten = [], prLetzt = 0, schattenHalb = false, schattenTakt = 0;
 function aufloesungRegeln(){
   const jetzt = performance.now();
   if(prLetzt){
@@ -11510,10 +12043,11 @@ function aufloesungRegeln(){
       // unter 11 ms kommt dort nie, also nur abwärts. Unter der kleinsten Auflösung
       // folgt eine Stufe mehr: Schatten nur noch jedes zweite Bild neu.
       const stufenMax = PR_STUFEN.length - 1 + (MOBIL ? 1 : 0);
-      if(median > (MOBIL ? 19.5 : 22) && prIdx < stufenMax) prIdx++;
-      else if(median < 11 && prIdx > 0) prIdx--;
+      if(median > (MOBIL ? 19.5 : 22) && prIdx < stufenMax){ prIdx++; if(prHoch && jetzt - prHoch < 20000) prFest = true; }
+      else if(median < 11 && prIdx > 0 && !prFest){ prIdx--; prHoch = jetzt; }      // nur einmal probieren: ständiges Umschalten ruckelt
       else { prLetzt = jetzt; return; }
       schattenHalb = prIdx >= PR_STUFEN.length;
+      window.gkSparsam = MOBIL && prIdx >= PR_STUFEN.length - 1;      // langsames Handy: Bäume kürzer, Leute ohne Schatten
       renderer.shadowMap.autoUpdate = !schattenHalb;
       const ziel = Math.min(max, PR_STUFEN[Math.min(prIdx, PR_STUFEN.length - 1)]);
       if(Math.abs(renderer.getPixelRatio() - ziel) > 0.01){
@@ -11645,7 +12179,8 @@ const AUTO_KEGEL_GEO = kegelGeo(15, 0.09, 2.0).rotateX(Math.PI / 2 - 0.05);   //
 const AUTO_FLECK_GEO = fleckGeo(3.4, 11);
 function autoNachtTeile(wrap, bx, hoeheL, frontZ, heckZ, mass){
   const lx = Math.max(0.32, bx - 0.04), ly = Math.max(0.5, hoeheL - 0.06);
-  for(const sx of [-1, 1]){
+  const einzeln = mass.x < 1.1;                            // Motorroller: ein Scheinwerfer, oben am Lenker
+  for(const sx of einzeln ? [0] : [-1, 1]){
     const linse = new THREE.Mesh(AUTO_LINSE_GEO, AUTO_LINSE);
     linse.position.set(sx * lx, ly - AUFBAU_Y, frontZ - 0.01); linse.rotation.y = Math.PI; linse.name = 'scheinw'; wrap.getObjectByName('aufbau').add(linse);
     if(MOBIL) continue;                                  // Handy: Lichthof und Bodenfleck genügen
@@ -11655,6 +12190,8 @@ function autoNachtTeile(wrap, bx, hoeheL, frontZ, heckZ, mass){
   const fleck = new THREE.Mesh(AUTO_FLECK_GEO, AUTO_FLECK);
   fleck.position.set(0, 0.03, frontZ - 6.2); fleck.name = 'scheinw'; wrap.add(fleck);
 }
+// Ausgeschaltete Lampen (Deckkraft 0) kosteten trotzdem je einen Zeichenbefehl
+function lampenSparen(li){ for(const k of ['brems', 'blinkL', 'blinkR']) if(li[k]) li[k].visible = li[k].opacity > 0.01; }
 function scheinwerferAn(g, an){ g.traverse(function(o){ if(o.name === 'scheinw') o.visible = an; }); }
 // --- Leuchtreklamen: Nasenschilder quer zur Fassade, zur Kamera gedreht ---
 const NEON_WOERTER = [['BAR', '#ff4fa8'], ['KIOSK', '#4fe3ff'], ['HOTEL', '#ffb347'], ['PIZZA', '#ff5a4a'],
@@ -11830,7 +12367,7 @@ function nachtUpdate(dt){
   fahrerFuell.intensity = n * 2.2;
   regenTonUpdate(S.mode === 'play' ? n : 0);
   if(n > 0.05 && !NACHT.angesagt && S.mode === 'play' && NACHT_URL === null){
-    NACHT.angesagt = true; showToast('Abendschicht.', 'Kurzer Schauer');
+    NACHT.angesagt = true; showToast('Abendschicht.', 'Kurzer Schauer', {ikone:'mond', ton:'glas', rang:2});
   }
   if(n < 0.01) NACHT.angesagt = false;
   if(Math.abs(n - NACHT.zuletzt) < 0.004) return;
@@ -11877,6 +12414,8 @@ function fussSchattenUpdate(){
   let n = 0;
   for(const p of peds){
     const w = p.g.position;
+    // Handy: echter Schatten nur für Leute in der Nähe
+    if(MOBIL && p.g.userData.skin) p.g.children[0].castShadow = !window.gkSparsam && Math.abs(w.z - S.z + 8) < 20;
     if(n >= 90) break;
     if(w.z > S.z + 6 || w.z < S.z - 75) continue;
     _fsM.makeTranslation(w.x, (w.y || 0) + 0.035, w.z); fussSchatten.setMatrixAt(n++, _fsM);
@@ -11910,7 +12449,7 @@ function bildfilterVorbereiten(dt){
   U.uTagNeu.value = TAG_U.value;
   U.uNacht.value = NACHT_U.value; U.uZeit.value = ZEIT_U.value;
   U.uNass.value = window.__nassAus ? 0 : NACHT_U.value;
-  const spielt = S.mode === 'play' && !(typeof pausiert !== 'undefined' && pausiert);
+  const spielt = S.mode === 'play' && !(pausiert);
   const kt = spielt ? Math.min(1.6, S.speed * turboSpeedMult() / CFG.maxSpeed) : 0;
   const norm = dt > 0.0005 ? Math.min(1, 0.0167 / dt) : 0;   // Belichtung auf 60 fps normiert
   U.uBlur.value = spielt && !window.__blurAus ? (0.25 + 0.75 * kt) * BLUR_STAERKE * norm : 0;
@@ -11918,17 +12457,26 @@ function bildfilterVorbereiten(dt){
 }
 // ===================== Ende Nacht-Regen-Abschnitt =====================
 
+// Der Browser meldet Bilder mal nach 14, mal nach 19 ms. Ungeglättet springt die Welt bei Tempo 95 um bis zu 20 cm je Bild
+const TAKT = {g: 0.0167, rest: 0};
+function bildTakt(roh){
+  if(roh > 0.045){ TAKT.rest = 0; return roh; }
+  TAKT.g += (roh - TAKT.g) * 0.06; TAKT.rest = Math.max(-0.02, Math.min(0.02, TAKT.rest + roh - TAKT.g));
+  const k = TAKT.rest * 0.08; TAKT.rest -= k; return Math.max(0.001, TAKT.g + k);
+}
 function loop(){
   requestAnimationFrame(loop);
   aufloesungRegeln();
   if(schattenHalb) renderer.shadowMap.needsUpdate = (++schattenTakt & 1) === 0;
-  let dt = Math.min(clock.getDelta(), 0.07);   // erst unter 14 fps Zeitlupe (vorher 20 fps)
+  let dt = bildTakt(Math.min(clock.getDelta(), 0.07));   // erst unter 14 fps Zeitlupe (vorher 20 fps)
   // Standbild-Moment: die Welt hält kurz an, das Bild läuft weiter
   if(hitPause > 0){ hitPause -= 0.016; dt = 0; }
-  if(pausiert) dt = 0;                 // Esc: Welt steht, Bild läuft
+  if(pausiert) dt = 0;                 // Pause: Welt steht, Bild läuft
+  else if(pauseAnlauf < 1){ pauseAnlauf = Math.min(1, pauseAnlauf + dt / 0.9); dt *= 0.15 + 0.85 * pauseAnlauf * pauseAnlauf; }
   pollGamepad(); // Pad-Zustand feuert keine Events — muss jeden Frame gelesen werden
   if(S.mode === 'play') update(dt);
-  else {
+  uiUpdate();
+  if(S.mode !== 'play'){
     // idle camera drift in menu
     camera.position.set(Math.sin(performance.now()*0.0003)*2, 3.4, S.z + 8);
     camera.lookAt(0, 1.2, S.z - 10);
@@ -11936,7 +12484,7 @@ function loop(){
   for(let i = pedMixers.length - 1; i >= 0; i--) pedMixers[i].update(dt);
   updateFunken(Math.min(clock.getDelta ? 0.05 : 0.016, 0.05));
   updateAmbience();
-  if(gradePass) gradePass.uniforms.uSeed.value = (performance.now() % 10000) * 0.0001;
+  if(window.gradePass) gradePass.uniforms.uSeed.value = (performance.now() % 10000) * 0.0001;
   nachtUpdate(dt);
   fussSchattenUpdate();
   bildfilterVorbereiten(dt);
@@ -11977,7 +12525,7 @@ function loop(){
 })();
 
 // Steuerungshinweise passend zum Gerät — auf dem Handy gibt es keine Pfeiltasten
-if('ontouchstart' in window){
+if(TOUCH){
   el('ctrlKeys').hidden = true;
   el('ctrlTouch').hidden = false;
 }
